@@ -31,7 +31,7 @@
 			    <&gpio0 26 GPIO_ACTIVE_HIGH>,
 			    <&gpio0 30 GPIO_ACTIVE_HIGH>;
 
-		actual-key-mask = <0x3e 0x3e 0x3e 0x0b>;
+		actual-key-mask = <0x3e 0x3e 0x3e 0x2b>;
 		col-drive-inactive;
 		settle-time-us = <0>;
 		debounce-down-ms = <10>;
@@ -65,7 +65,7 @@
 
 				MATRIX_KEY(5, 0, INPUT_KEY_KP0)
 				MATRIX_KEY(5, 1, INPUT_KEY_KPDOT)
-				MATRIX_KEY(5, 2, INPUT_KEY_KPENTER)
+				MATRIX_KEY(5, 3, INPUT_KEY_KPENTER)
 			>;
 		};
 	};
