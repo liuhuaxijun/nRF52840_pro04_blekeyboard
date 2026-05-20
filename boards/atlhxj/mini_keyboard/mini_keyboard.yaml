@@ -1,0 +1,10 @@
+identifier: mini_keyboard/nrf52840
+name: mini_keyboard
+vendor: atlhxj
+type: mcu
+arch: arm
+ram: 256
+flash: 1024
+toolchain:
+  - zephyr
+supported: []

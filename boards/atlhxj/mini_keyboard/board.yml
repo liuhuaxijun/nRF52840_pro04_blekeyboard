@@ -1,0 +1,5 @@
+board:
+  name: mini_keyboard
+  vendor: atlhxj
+  socs:
+    - name: nrf52840
