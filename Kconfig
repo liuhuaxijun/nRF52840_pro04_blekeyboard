@@ -12,4 +12,20 @@ config KBD_IDLE_TIMEOUT_MS
 	  Zephyr system PM handles CPU idle, and matrix input activity marks the
 	  application active again.
 
+config KBD_ENCODER_DEGREES_PER_STEP
+	int "Keyboard rotary encoder degrees per reported step"
+	default 18
+	range 1 360
+	help
+	  Signed angle represented by one relative step reported by the encoder
+	  input layer. EC11 variants commonly have 20 detents per revolution,
+	  which maps to 18 degrees per detent, but this must be verified on the
+	  actual part during bring-up.
+
+config KBD_ENCODER_INVERT
+	bool "Invert rotary encoder direction"
+	help
+	  Invert the sign of encoder steps and degrees if the measured clockwise
+	  direction is opposite to the product definition.
+
 endmenu

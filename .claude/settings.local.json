@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($env:BOARD_ROOT = 'd:\\\\mydesk\\\\vscode_workspace\\\\NCS_pro04\\\\project_ble_keyboard'; & 'D:\\\\software\\\\ncs\\\\toolchains\\\\fd21892d0f\\\\opt\\\\bin\\\\python.exe' 'D:\\\\software\\\\ncs\\\\v3.2.3\\\\zephyr\\\\scripts\\\\west_commands\\\\west.py' build --build-dir d:/mydesk/vscode_workspace/NCS_pro04/project_ble_keyboard/build d:/mydesk/vscode_workspace/NCS_pro04/project_ble_keyboard --pristine --board mini_keyboard/nrf52840 -- -DSNIPPET='rtt-console' -DDEBUG_THREAD_INFO=Off)"
+    ]
+  }
+}
