@@ -5,6 +5,7 @@
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
 
+#include "battery.h"
 #include "power_mgr.h"
 
 LOG_MODULE_REGISTER(power_mgr, LOG_LEVEL_INF);
@@ -48,6 +49,15 @@ static int power_mgr_init(void)
 	atomic_set(&initialized, true);
 
 	power_mgr_mark_activity();
+
+	if (IS_ENABLED(CONFIG_KBD_BATTERY_MONITOR)) {
+		int err = battery_init();
+
+		if (err) {
+			LOG_ERR("Battery monitor init failed: %d", err);
+			return err;
+		}
+	}
 
 	LOG_INF("Power manager initialized, idle timeout: %d ms",
 		CONFIG_KBD_IDLE_TIMEOUT_MS);

@@ -28,4 +28,33 @@ config KBD_ENCODER_INVERT
 	  Invert the sign of encoder steps and degrees if the measured clockwise
 	  direction is opposite to the product definition.
 
+config KBD_BATTERY_MONITOR
+	bool "Keyboard battery monitor"
+	default n
+	select ADC
+	help
+	  Enable periodic VBAT sampling through the board battery voltage divider.
+
+config KBD_BATTERY_SAMPLE_INTERVAL_MS
+	int "Keyboard battery sample interval"
+	default 5000
+	range 1000 86400000
+	depends on KBD_BATTERY_MONITOR
+	help
+	  Interval in milliseconds between battery voltage samples.
+
+config KBD_BATTERY_ADC_ENABLE_SETTLE_MS
+	int "Battery ADC divider settle time"
+	default 2
+	range 0 100
+	depends on KBD_BATTERY_MONITOR
+	help
+	  Delay in milliseconds after enabling the voltage divider before sampling.
+
+config KBD_BATTERY_DEBUG_LOG
+	bool "Battery monitor RTT debug logging"
+	depends on KBD_BATTERY_MONITOR
+	help
+	  Print battery sampling values for bring-up. Disable for normal firmware.
+
 endmenu
