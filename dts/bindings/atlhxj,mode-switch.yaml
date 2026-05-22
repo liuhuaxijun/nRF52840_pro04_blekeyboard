@@ -1,0 +1,9 @@
+description: Three-position mode switch ADC input
+compatible: "atlhxj,mode-switch"
+include: base.yaml
+
+properties:
+  io-channels:
+    type: phandle-array
+    required: true
+    description: ADC channel connected to the mode switch output.

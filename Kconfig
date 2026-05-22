@@ -77,6 +77,28 @@ config KBD_BATTERY_DEBUG_LOG
 	help
 	  Print battery sampling values for bring-up. Disable for normal firmware.
 
+config KBD_MODE_SWITCH
+	bool "Three-position mode switch monitor"
+	default n
+	select ADC
+	help
+	  Enable ADC-based monitoring for the three-position USB / 2.4G / BLE
+	  switch connected to P0.29.
+
+config KBD_MODE_SWITCH_SAMPLE_INTERVAL_MS
+	int "Mode switch sample interval"
+	default 200
+	range 50 5000
+	depends on KBD_MODE_SWITCH
+	help
+	  Interval in milliseconds between mode switch ADC samples.
+
+config KBD_MODE_SWITCH_DEBUG_LOG
+	bool "Mode switch RTT debug logging"
+	depends on KBD_MODE_SWITCH
+	help
+	  Print periodic mode switch samples. Mode changes are always logged.
+
 config KBD_IP5306
 	bool "IP5306 charging status monitor"
 	default n
