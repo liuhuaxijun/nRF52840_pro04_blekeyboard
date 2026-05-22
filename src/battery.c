@@ -22,6 +22,10 @@ LOG_MODULE_REGISTER(battery, LOG_LEVEL_INF);
 #define BATTERY_EMPTY_MV 3300
 #define BATTERY_FULL_MV 4200
 
+#if CONFIG_KBD_BATTERY_ADC_SCALE_DENOMINATOR <= 0
+#error "CONFIG_KBD_BATTERY_ADC_SCALE_DENOMINATOR must be greater than zero"
+#endif
+
 static const struct adc_dt_spec vbatt_adc = ADC_DT_SPEC_GET_BY_IDX(VBATT_NODE, 0);
 static const struct gpio_dt_spec vbatt_power = GPIO_DT_SPEC_GET(VBATT_NODE, power_gpios);
 
@@ -82,8 +86,10 @@ static int battery_sample_mv(int32_t *vbat_mv, int32_t *adc_mv_out)
 	}
 
 	*adc_mv_out = adc_mv;
-	*vbat_mv = (int32_t)(((int64_t)adc_mv * DT_PROP(VBATT_NODE, full_ohms)) /
-				DT_PROP(VBATT_NODE, output_ohms));
+	*vbat_mv = (int32_t)(((int64_t)adc_mv *
+			      CONFIG_KBD_BATTERY_ADC_SCALE_NUMERATOR +
+			      (CONFIG_KBD_BATTERY_ADC_SCALE_DENOMINATOR / 2)) /
+			     CONFIG_KBD_BATTERY_ADC_SCALE_DENOMINATOR);
 
 out_disable_divider:
 	{

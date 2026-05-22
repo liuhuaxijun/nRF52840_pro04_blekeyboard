@@ -51,6 +51,26 @@ config KBD_BATTERY_ADC_ENABLE_SETTLE_MS
 	help
 	  Delay in milliseconds after enabling the voltage divider before sampling.
 
+config KBD_BATTERY_ADC_SCALE_NUMERATOR
+	int "Battery ADC voltage scale numerator"
+	default 4200
+	range 1 100000
+	depends on KBD_BATTERY_MONITOR
+	help
+	  Numerator used to convert the measured ADC pin voltage to battery
+	  voltage. Set this together with KBD_BATTERY_ADC_SCALE_DENOMINATOR from
+	  a known-good multimeter measurement.
+
+config KBD_BATTERY_ADC_SCALE_DENOMINATOR
+	int "Battery ADC voltage scale denominator"
+	default 3048
+	range 1 100000
+	depends on KBD_BATTERY_MONITOR
+	help
+	  Denominator used to convert the measured ADC pin voltage to battery
+	  voltage. For example, if the multimeter reads 4200 mV while the RTT
+	  log reports adc_mv=3048, use numerator=4200 and denominator=3048.
+
 config KBD_BATTERY_DEBUG_LOG
 	bool "Battery monitor RTT debug logging"
 	depends on KBD_BATTERY_MONITOR
