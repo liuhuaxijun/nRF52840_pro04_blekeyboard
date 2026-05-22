@@ -6,6 +6,7 @@
 #include <zephyr/sys/util.h>
 
 #include "battery.h"
+#include "ip5306.h"
 #include "power_mgr.h"
 
 LOG_MODULE_REGISTER(power_mgr, LOG_LEVEL_INF);
@@ -55,6 +56,15 @@ static int power_mgr_init(void)
 
 		if (err) {
 			LOG_ERR("Battery monitor init failed: %d", err);
+			return err;
+		}
+	}
+
+	if (IS_ENABLED(CONFIG_KBD_IP5306)) {
+		int err = ip5306_init();
+
+		if (err) {
+			LOG_ERR("IP5306 init failed: %d", err);
 			return err;
 		}
 	}

@@ -15,3 +15,4 @@ target_sources(app PRIVATE
 
 target_sources_ifdef(CONFIG_INPUT_GPIO_QDEC app PRIVATE src/encoder.c)
 target_sources_ifdef(CONFIG_KBD_BATTERY_MONITOR app PRIVATE src/battery.c)
+target_sources_ifdef(CONFIG_KBD_IP5306 app PRIVATE src/ip5306.c src/ip5306_event.c)

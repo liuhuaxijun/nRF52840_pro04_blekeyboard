@@ -2,6 +2,7 @@
 #include <nordic/nrf52840_qiaa.dtsi>
 #include <zephyr/dt-bindings/adc/nrf-saadc.h>
 #include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <zephyr/dt-bindings/input/keymap.h>
 #include "mini_keyboard-pinctrl.dtsi"
@@ -122,6 +123,20 @@
 
 &uicr {
 	nfct-pins-as-gpios;
+};
+
+&i2c1 {
+	compatible = "nordic,nrf-twim";
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_STANDARD>;
+	pinctrl-0 = <&i2c1_default>;
+	pinctrl-names = "default";
+
+	ip5306: ip5306@75 {
+		compatible = "atlhxj,ip5306";
+		reg = <0x75>;
+		wakeup-gpios = <&gpio0 22 GPIO_ACTIVE_LOW>;
+	};
 };
 
 &flash0 {

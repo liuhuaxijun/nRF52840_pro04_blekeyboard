@@ -1,0 +1,9 @@
+description: IP5306 I2C charging controller
+compatible: "atlhxj,ip5306"
+include: i2c-device.yaml
+
+properties:
+  wakeup-gpios:
+    type: phandle-array
+    required: true
+    description: GPIO pin connected to the active-low IP5306 WAKEUP/KEY input.

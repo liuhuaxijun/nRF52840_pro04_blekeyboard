@@ -77,4 +77,42 @@ config KBD_BATTERY_DEBUG_LOG
 	help
 	  Print battery sampling values for bring-up. Disable for normal firmware.
 
+config KBD_IP5306
+	bool "IP5306 charging status monitor"
+	default n
+	select I2C
+	help
+	  Enable IP5306 I2C charging status monitoring. Reads charging and full
+	  status from IP5306 registers and publishes events on state changes.
+
+config KBD_IP5306_POLL_INTERVAL_MS
+	int "IP5306 status poll interval"
+	default 1000
+	range 100 60000
+	depends on KBD_IP5306
+	help
+	  Interval in milliseconds between IP5306 status register reads.
+
+config KBD_IP5306_WAKEUP_INTERVAL_MS
+	int "IP5306 wakeup pulse interval"
+	default 8000
+	range 1000 60000
+	depends on KBD_IP5306
+	help
+	  Interval in milliseconds between IP5306 wakeup pulses.
+
+config KBD_IP5306_WAKEUP_PULSE_MS
+	int "IP5306 wakeup pulse duration"
+	default 500
+	range 50 KBD_IP5306_WAKEUP_INTERVAL_MS
+	depends on KBD_IP5306
+	help
+	  Duration in milliseconds of the low-level wakeup pulse to IP5306.
+
+config KBD_IP5306_DEBUG_LOG
+	bool "IP5306 RTT debug logging"
+	depends on KBD_IP5306
+	help
+	  Print periodic IP5306 register values. State change logs are always printed.
+
 endmenu
