@@ -5,5 +5,6 @@ project(project_ble_keyboard)
 
 target_sources(app PRIVATE
     src/main.c
+    src/matrix_scan.c
     src/matrix_caf_bridge.c
 )
