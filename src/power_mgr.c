@@ -1,0 +1,58 @@
+#include <stdbool.h>
+
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
+#include <zephyr/sys/util.h>
+
+#include "power_mgr.h"
+
+LOG_MODULE_REGISTER(power_mgr, LOG_LEVEL_INF);
+
+static struct k_work_delayable idle_work;
+static atomic_t low_power;
+static atomic_t initialized;
+
+static void idle_timeout_work_handler(struct k_work *work)
+{
+	ARG_UNUSED(work);
+
+	if (atomic_cas(&low_power, false, true)) {
+		LOG_INF("Idle timeout (%d ms), entering low-power state",
+			CONFIG_KBD_IDLE_TIMEOUT_MS);
+	}
+}
+
+void power_mgr_mark_activity(void)
+{
+	if (!atomic_get(&initialized)) {
+		return;
+	}
+
+	if (atomic_cas(&low_power, true, false)) {
+		LOG_INF("Activity detected, leaving low-power state");
+	}
+
+	(void)k_work_reschedule(&idle_work, K_MSEC(CONFIG_KBD_IDLE_TIMEOUT_MS));
+}
+
+bool power_mgr_is_low_power(void)
+{
+	return atomic_get(&low_power);
+}
+
+static int power_mgr_init(void)
+{
+	k_work_init_delayable(&idle_work, idle_timeout_work_handler);
+	atomic_set(&low_power, false);
+	atomic_set(&initialized, true);
+
+	power_mgr_mark_activity();
+
+	LOG_INF("Power manager initialized, idle timeout: %d ms",
+		CONFIG_KBD_IDLE_TIMEOUT_MS);
+
+	return 0;
+}
+
+SYS_INIT(power_mgr_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);

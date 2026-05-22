@@ -1,0 +1,15 @@
+source "Kconfig.zephyr"
+
+menu "Keyboard application"
+
+config KBD_IDLE_TIMEOUT_MS
+	int "Keyboard idle timeout before low power"
+	default 300000
+	range 1000 86400000
+	help
+	  Idle timeout in milliseconds before the keyboard application enters
+	  low-power state. The first-stage implementation keeps wakeup simple:
+	  Zephyr system PM handles CPU idle, and matrix input activity marks the
+	  application active again.
+
+endmenu

@@ -8,6 +8,8 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/util.h>
 
+#include "power_mgr.h"
+
 LOG_MODULE_REGISTER(matrix_scan, LOG_LEVEL_INF);
 
 #define MATRIX_NODE DT_NODELABEL(numpad_matrix)
@@ -40,6 +42,8 @@ static void matrix_coord_input_cb(struct input_event *evt, void *user_data)
 	if (evt->type != INPUT_EV_KEY || evt->code != INPUT_BTN_TOUCH) {
 		return;
 	}
+
+	power_mgr_mark_activity();
 
 	if (evt->value == 1) {
 		LOG_INF("matrix key pressed: coord=[%u,%u]",
