@@ -86,6 +86,75 @@ config KBD_USB_HID_PRODUCT
 	default "Mini Keyboard USB HID"
 	depends on KBD_USB_HID
 
+config KBD_LED_EFFECT
+	bool "Keyboard WS2812 key fade lighting"
+	default y
+	select SPI
+	select LED_STRIP
+	depends on !KBD_IP5306
+	help
+	  Enable WS2812 over SPI key fade lighting. This board routes RGB to
+	  SPI1, which shares the nRF52840 serial instance with the current
+	  IP5306 TWIM1 configuration, so IP5306 monitoring must be disabled
+	  unless the hardware mapping is changed.
+
+config KBD_LED_EFFECT_DEFAULT_RED
+	int "Default LED effect red channel"
+	default 0
+	range 0 255
+	depends on KBD_LED_EFFECT
+
+config KBD_LED_EFFECT_DEFAULT_GREEN
+	int "Default LED effect green channel"
+	default 96
+	range 0 255
+	depends on KBD_LED_EFFECT
+
+config KBD_LED_EFFECT_DEFAULT_BLUE
+	int "Default LED effect blue channel"
+	default 255
+	range 0 255
+	depends on KBD_LED_EFFECT
+
+config KBD_LED_EFFECT_DEFAULT_BRIGHTNESS
+	int "Default LED effect brightness percent"
+	default 20
+	range 0 100
+	depends on KBD_LED_EFFECT
+
+config KBD_LED_EFFECT_FADE_MS
+	int "LED key fade duration in milliseconds"
+	default 450
+	range 50 5000
+	depends on KBD_LED_EFFECT
+
+config KBD_LED_EFFECT_TICK_MS
+	int "LED effect update period in milliseconds"
+	default 16
+	range 5 100
+	depends on KBD_LED_EFFECT
+
+config KBD_LED_STRIP_DEFAULT_ENABLED
+	bool "Enable LED strip effects by default"
+	default y
+	depends on KBD_LED_EFFECT
+
+config KBD_LED_STRIP_POWER_SETTLE_MS
+	int "LED strip power settle delay in milliseconds"
+	default 5
+	range 0 100
+	depends on KBD_LED_EFFECT
+
+config KBD_LED_STRIP_IDLE_OFF_MS
+	int "LED strip power off delay after last effect"
+	default 5000
+	range 0 60000
+	depends on KBD_LED_EFFECT
+
+config KBD_LED_EFFECT_DEBUG_LOG
+	bool "LED effect debug logging"
+	depends on KBD_LED_EFFECT
+
 config KBD_USB_HID_MAX_POWER_MA
 	int "USB max power in mA"
 	default 100

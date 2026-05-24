@@ -22,3 +22,8 @@ target_sources_ifdef(CONFIG_INPUT_GPIO_QDEC app PRIVATE src/encoder.c)
 target_sources_ifdef(CONFIG_KBD_BATTERY_MONITOR app PRIVATE src/battery.c)
 target_sources_ifdef(CONFIG_KBD_MODE_SWITCH app PRIVATE src/mode_switch.c src/mode_switch_event.c)
 target_sources_ifdef(CONFIG_KBD_IP5306 app PRIVATE src/ip5306.c src/ip5306_event.c)
+target_sources_ifdef(CONFIG_KBD_LED_EFFECT app PRIVATE
+    src/matrix_key_event.c
+    src/led_effect_event.c
+    src/led_strip_service.c
+)

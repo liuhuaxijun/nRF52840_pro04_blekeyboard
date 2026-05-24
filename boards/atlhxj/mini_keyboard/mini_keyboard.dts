@@ -5,6 +5,7 @@
 #include <zephyr/dt-bindings/i2c/i2c.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <zephyr/dt-bindings/input/keymap.h>
+#include <zephyr/dt-bindings/led/led.h>
 #include "mini_keyboard-pinctrl.dtsi"
 
 / {
@@ -15,6 +16,7 @@
 		zephyr,sram = &sram0;
 		zephyr,flash = &flash0;
 		zephyr,code-partition = &slot0_partition;
+		zephyr,led-strip = &rgb_strip;
 	};
 
 	rotary_encoder: rotary-encoder {
@@ -55,6 +57,14 @@
 		in-polling-period-us = <1000>;
 	};
 
+	rgb_power: rgb-power {
+		compatible = "gpio-leds";
+
+		rgb_pwr_en: rgb-pwr-en {
+			gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+		};
+	};
+
 	numpad_matrix: numpad-matrix {
 		/* 6x4 电气矩阵；actual-key-mask 只保留真实焊接的键位。 */
 		compatible = "gpio-kbd-matrix";
@@ -75,7 +85,7 @@
 		actual-key-mask = <0x3e 0x3e 0x1e 0x2b>;
 		/* 行默认下拉，列按扫描节奏逐个驱动为高电平。 */
 		col-drive-inactive;
-		settle-time-us = <0>;
+		settle-time-us = <50>;
 		debounce-down-ms = <10>;
 		debounce-up-ms = <20>;
 		no-ghostkey-check;
@@ -163,10 +173,37 @@ zephyr_udc0: &usbd {
 	nfct-pins-as-gpios;
 };
 
+&spi1 {
+	compatible = "nordic,nrf-spim";
+	status = "okay";
+	pinctrl-0 = <&spi1_default>;
+	pinctrl-names = "default";
+
+	rgb_strip: ws2812@0 {
+		compatible = "worldsemi,ws2812-spi";
+		reg = <0>;
+		spi-max-frequency = <4000000>;
+		/*
+		 * Match the validated bring-up project:
+		 * 8 SPI bits per WS2812 bit, with a conservative high pulse for
+		 * 0/1 symbols. Do not use the 4-bit inverted symbols here unless
+		 * P0.20 and the first LED DIN are both verified with a logic
+		 * analyzer.
+		 */
+		spi-zero-frame = <0x40>;
+		spi-one-frame = <0x70>;
+		chain-length = <17>;
+		color-mapping = <LED_COLOR_ID_GREEN
+				 LED_COLOR_ID_RED
+				 LED_COLOR_ID_BLUE>;
+		reset-delay = <300>;
+	};
+};
+
 &i2c1 {
 	/* IP5306 接在 TWIM1：SCL=P0.24，SDA=P1.00。 */
 	compatible = "nordic,nrf-twim";
-	status = "okay";
+	status = "disabled";
 	clock-frequency = <I2C_BITRATE_STANDARD>;
 	pinctrl-0 = <&i2c1_default>;
 	pinctrl-names = "default";
