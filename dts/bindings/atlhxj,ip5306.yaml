@@ -1,4 +1,5 @@
 description: IP5306 I2C charging controller
+# 键盘电源路径中 IP5306 充放电管理芯片的 devicetree 绑定。
 compatible: "atlhxj,ip5306"
 include: i2c-device.yaml
 

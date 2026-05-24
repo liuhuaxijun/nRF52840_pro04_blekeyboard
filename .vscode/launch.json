@@ -1,0 +1,19 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"type": "nrf-connect",
+			"request": "launch",
+			"name": "Launch project_ble_keyboard/build",
+			"config": "${workspaceFolder}/build",
+			"runToEntryPoint": "main"
+		},
+		{
+			"type": "nrf-connect",
+			"request": "launch",
+			"name": "Launch project_ble_keyboard/build/project_ble_keyboard",
+			"config": "${workspaceFolder}/build/project_ble_keyboard",
+			"runToEntryPoint": "main"
+		}
+	]
+}

@@ -10,6 +10,7 @@
 #include "mode_switch.h"
 #include "power_mgr.h"
 
+/* 低功耗活动状态中心，同时负责初始化板级监控模块。 */
 LOG_MODULE_REGISTER(power_mgr, LOG_LEVEL_INF);
 
 static struct k_work_delayable idle_work;
@@ -36,6 +37,7 @@ void power_mgr_mark_activity(void)
 		LOG_INF("Activity detected, leaving low-power state");
 	}
 
+	/* 任意输入活动都会延长应用空闲超时时间。 */
 	(void)k_work_reschedule(&idle_work, K_MSEC(CONFIG_KBD_IDLE_TIMEOUT_MS));
 }
 

@@ -1,0 +1,6 @@
+{
+    "nrf-connect.debugging.bindings": {
+        "${workspaceFolder}/build": "Launch project_ble_keyboard/build",
+        "${workspaceFolder}/build/project_ble_keyboard": "Launch project_ble_keyboard/build/project_ble_keyboard"
+    }
+}

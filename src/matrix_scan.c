@@ -10,7 +10,9 @@
 
 #include "hid_keymap.h"
 #include "power_mgr.h"
+#include "usb_hid_transport.h"
 
+/* HID 使用的原始矩阵路径：[row,col] -> keymap -> transport。 */
 LOG_MODULE_REGISTER(matrix_scan, LOG_LEVEL_INF);
 
 #define MATRIX_NODE DT_NODELABEL(numpad_matrix)
@@ -21,6 +23,13 @@ LOG_MODULE_REGISTER(matrix_scan, LOG_LEVEL_INF);
 
 static const struct device *const matrix_dev = DEVICE_DT_GET(MATRIX_NODE);
 
+/*
+ * gpio-kbd-matrix 发送一次按键事件前，会先发送坐标：
+ *   INPUT_ABS_X -> col
+ *   INPUT_ABS_Y -> row
+ *   INPUT_BTN_TOUCH -> pressed/released
+ * 所以这里用一个小结构保存最近一次 row/col。
+ */
 static struct {
 	uint16_t row;
 	uint16_t col;
@@ -31,6 +40,7 @@ static void matrix_coord_input_cb(struct input_event *evt, void *user_data)
 	ARG_UNUSED(user_data);
 
 	if (evt->type == INPUT_EV_ABS) {
+		/* gpio-kbd-matrix 会先用 ABS_X/ABS_Y 发出列号和行号。 */
 		if (evt->code == INPUT_ABS_X) {
 			matrix_coord.col = evt->value;
 		} else if (evt->code == INPUT_ABS_Y) {
@@ -44,7 +54,14 @@ static void matrix_coord_input_cb(struct input_event *evt, void *user_data)
 		return;
 	}
 
+	/* 任意按键按下/释放都算用户活动，用于退出或延后低功耗状态。 */
 	power_mgr_mark_activity();
+
+	if (IS_ENABLED(CONFIG_KBD_USB_HID)) {
+		/* HID 路径直接使用原始矩阵坐标，避免依赖 Linux input code 二次转换。 */
+		(void)usb_hid_transport_matrix_key(matrix_coord.row, matrix_coord.col,
+						   evt->value != 0);
+	}
 
 	if (evt->value == 1) {
 		/* LOG_INF("matrix key pressed: coord=[%u,%u]",

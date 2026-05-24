@@ -1,4 +1,5 @@
 board:
+  # 本固件使用的自定义 nRF52840 键盘板。
   name: mini_keyboard
   vendor: atlhxj
   socs:

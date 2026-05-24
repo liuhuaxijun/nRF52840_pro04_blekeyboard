@@ -2,6 +2,7 @@
 
 #include <zephyr/logging/log.h>
 
+/* 携带 IP5306 最新充电/满电状态的 CAF 事件类型。 */
 LOG_MODULE_REGISTER(ip5306_event, LOG_LEVEL_INF);
 
 static void ip5306_event_log(const struct app_event_header *eh)

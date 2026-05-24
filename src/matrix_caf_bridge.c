@@ -11,6 +11,7 @@
 #include <caf/events/button_event.h>
 #include <app_event_manager.h>
 
+/* 把 Zephyr input-keymap 事件桥接成 CAF button_event。 */
 LOG_MODULE_REGISTER(matrix_caf_bridge, LOG_LEVEL_INF);
 
 #define KEYMAP_NODE DT_NODELABEL(numpad_keymap)
@@ -29,6 +30,7 @@ static void submit_button_event(uint16_t key_id, bool pressed)
 {
 	struct button_event *event = new_button_event();
 
+	/* CAF 消费者需要逻辑 key_id，而不是原始矩阵行列坐标。 */
 	event->key_id = key_id;
 	event->pressed = pressed;
 

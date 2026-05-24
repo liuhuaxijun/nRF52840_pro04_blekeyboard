@@ -18,6 +18,7 @@
 	};
 
 	rotary_encoder: rotary-encoder {
+		/* EC11 A/B 相旋转信号；按压开关单独接入矩阵。 */
 		compatible = "gpio-qdec";
 		status = "okay";
 
@@ -30,6 +31,7 @@
 	};
 
 	vbatt: vbatt {
+		/* VBAT 通过受控分压电路接到 AIN7 采样。 */
 		compatible = "voltage-divider";
 		io-channels = <&adc 7>;
 		output-ohms = <100000>;
@@ -38,12 +40,23 @@
 	};
 
 	mode_switch: mode-switch {
+		/* 三段模式开关通过电阻梯形网络在 AIN5 输出不同电压。 */
 		compatible = "atlhxj,mode-switch";
 		status = "okay";
 		io-channels = <&adc 5>;
 	};
 
+	hid_dev_0: hid_dev_0 {
+		/* USB HID 功能节点，由 usb_hid_transport.c 使用。 */
+		compatible = "zephyr,hid-device";
+		label = "HID0";
+		protocol-code = "keyboard";
+		in-report-size = <64>;
+		in-polling-period-us = <1000>;
+	};
+
 	numpad_matrix: numpad-matrix {
+		/* 6x4 电气矩阵；actual-key-mask 只保留真实焊接的键位。 */
 		compatible = "gpio-kbd-matrix";
 		status = "okay";
 
@@ -60,6 +73,7 @@
 			    <&gpio0 30 GPIO_ACTIVE_HIGH>;
 
 		actual-key-mask = <0x3e 0x3e 0x1e 0x2b>;
+		/* 行默认下拉，列按扫描节奏逐个驱动为高电平。 */
 		col-drive-inactive;
 		settle-time-us = <0>;
 		debounce-down-ms = <10>;
@@ -67,6 +81,7 @@
 		no-ghostkey-check;
 
 		numpad_keymap: keymap {
+			/* 给 CAF/调试使用的逻辑输入码；HID 另走 hid_keymap 表。 */
 			compatible = "input-keymap";
 			row-size = <6>;
 			col-size = <4>;
@@ -111,12 +126,17 @@
 	status = "okay";
 };
 
+zephyr_udc0: &usbd {
+	status = "okay";
+};
+
 &adc {
 	status = "okay";
 	#address-cells = <1>;
 	#size-cells = <0>;
 
 	channel@5 {
+		/* MODE 开关 ADC 输入：P0.29 / AIN5。 */
 		reg = <5>;
 		zephyr,gain = "ADC_GAIN_1_6";
 		zephyr,reference = "ADC_REF_INTERNAL";
@@ -127,6 +147,7 @@
 	};
 
 	channel@7 {
+		/* 电池分压 ADC 输入：P0.31 / AIN7。 */
 		reg = <7>;
 		zephyr,gain = "ADC_GAIN_1_6";
 		zephyr,reference = "ADC_REF_INTERNAL";
@@ -138,10 +159,12 @@
 };
 
 &uicr {
+	/* P0.09/P0.10 用作 GPIO，而不是 NFC 引脚。 */
 	nfct-pins-as-gpios;
 };
 
 &i2c1 {
+	/* IP5306 接在 TWIM1：SCL=P0.24，SDA=P1.00。 */
 	compatible = "nordic,nrf-twim";
 	status = "okay";
 	clock-frequency = <I2C_BITRATE_STANDARD>;
@@ -149,6 +172,7 @@
 	pinctrl-names = "default";
 
 	ip5306: ip5306@75 {
+		/* 充放电管理芯片，通过 I2C 轮询充电/满电状态。 */
 		compatible = "atlhxj,ip5306";
 		reg = <0x75>;
 		wakeup-gpios = <&gpio0 22 GPIO_ACTIVE_LOW>;

@@ -1,4 +1,5 @@
 description: Three-position mode switch ADC input
+# 板级三段模式开关绑定：通过 ADC 电阻梯形网络选择 USB/2.4G/BLE。
 compatible: "atlhxj,mode-switch"
 include: base.yaml
 

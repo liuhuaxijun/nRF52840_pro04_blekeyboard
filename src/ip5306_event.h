@@ -6,6 +6,7 @@
 
 #include <app_event_manager.h>
 
+/* IP5306 充电/满电状态变化时发布的应用事件。 */
 struct ip5306_event {
 	struct app_event_header header;
 	bool charging;

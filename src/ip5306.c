@@ -14,6 +14,7 @@
 #include "ip5306.h"
 #include "ip5306_event.h"
 
+/* IP5306 监控模块：轮询充电/满电位，并周期唤醒电源管理芯片。 */
 LOG_MODULE_REGISTER(ip5306, LOG_LEVEL_INF);
 
 #define IP5306_NODE DT_NODELABEL(ip5306)
@@ -75,6 +76,7 @@ static void ip5306_update_state(bool charging, bool full, uint8_t reg70, uint8_t
 {
 	bool state_changed = false;
 
+	/* 只发布初始状态和真实变化，避免事件刷屏。 */
 	if (!first_read_done) {
 		first_read_done = true;
 		charging_cached = charging;
@@ -134,6 +136,7 @@ static void ip5306_wakeup_assert_handler(struct k_work *work)
 {
 	ARG_UNUSED(work);
 
+	/* 周期拉动 wakeup 引脚，确保 IP5306 保持可响应状态。 */
 	(void)gpio_pin_set_dt(&wakeup_gpio, 1);
 	(void)k_work_schedule(&wakeup_release_work,
 		K_MSEC(CONFIG_KBD_IP5306_WAKEUP_PULSE_MS));

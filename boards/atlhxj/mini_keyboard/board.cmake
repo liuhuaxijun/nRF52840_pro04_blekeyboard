@@ -1,4 +1,5 @@
 set(OPENOCD_NRF5_SUBFAMILY "nrf52")
+# E73/nRF52840 模块的调试和烧录 runner 默认参数。
 board_runner_args(jlink "--device=nRF52840_xxAA" "--speed=4000")
 board_runner_args(pyocd "--target=nrf52840" "--frequency=4000000")
 

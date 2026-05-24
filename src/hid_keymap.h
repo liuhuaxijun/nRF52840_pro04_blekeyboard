@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* 每个键位选择要生成的 HID report 类型。 */
 enum hid_keymap_report {
 	HID_KEYMAP_REPORT_KEYBOARD,
 	HID_KEYMAP_REPORT_CONSUMER,
@@ -34,6 +35,7 @@ enum hid_keymap_key {
 };
 
 struct hid_keymap_entry {
+	/* 矩阵坐标；旋钮旋转使用独立查询入口。 */
 	uint8_t row;
 	uint8_t col;
 	enum hid_keymap_key key;

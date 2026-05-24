@@ -8,6 +8,7 @@
 
 #include "hid_keymap.h"
 
+/* 产品静态键位表：矩阵坐标/旋钮方向映射到 HID usage。 */
 LOG_MODULE_REGISTER(hid_keymap, LOG_LEVEL_INF);
 
 #define HID_USAGE_PAGE_KEYBOARD 0x07
@@ -18,6 +19,7 @@ LOG_MODULE_REGISTER(hid_keymap, LOG_LEVEL_INF);
 #define HID_USAGE_CONSUMER_VOLUME_DECREMENT 0x00ea
 
 static const struct hid_keymap_entry matrix_keymap[] = {
+	/* 旋钮按压开关接入矩阵坐标 [0,3]。 */
 	{ 0, 3, KBD_KEY_MUTE, HID_KEYMAP_REPORT_CONSUMER,
 	  HID_USAGE_PAGE_CONSUMER, HID_USAGE_CONSUMER_MUTE, "mute", "mute" },
 

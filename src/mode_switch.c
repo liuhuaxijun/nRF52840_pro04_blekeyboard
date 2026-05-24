@@ -13,6 +13,7 @@
 #include "mode_switch.h"
 #include "mode_switch_event.h"
 
+/* 读取物理 USB / 2.4G / BLE 模式开关的 ADC 梯形分压。 */
 LOG_MODULE_REGISTER(mode_switch, LOG_LEVEL_INF);
 
 #define MODE_SWITCH_NODE DT_NODELABEL(mode_switch)
@@ -44,6 +45,7 @@ static int32_t voltage_mv_latest;
 
 static enum mode_switch_mode classify_voltage(int32_t voltage_mv)
 {
+	/* 阈值对应三段开关在电阻梯形网络上的三个电压区间。 */
 	if (voltage_mv < USB_MAX_MV) {
 		return MODE_SWITCH_MODE_USB;
 	}
@@ -118,6 +120,7 @@ static void mode_switch_publish(enum mode_switch_mode mode, int16_t raw, int32_t
 
 static void mode_switch_update_state(enum mode_switch_mode mode, int16_t raw, int32_t voltage_mv)
 {
+	/* 新模式必须连续读到多次，降低触点噪声导致的误切换。 */
 	if (!first_read_done) {
 		first_read_done = true;
 		current_mode = mode;

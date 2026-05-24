@@ -1,4 +1,5 @@
 identifier: mini_keyboard/nrf52840
+# Zephyr 板级元数据，供 `west boards` 和构建过滤使用。
 name: mini_keyboard
 vendor: atlhxj
 type: mcu

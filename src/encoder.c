@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 #include <zephyr/device.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
@@ -12,7 +13,9 @@
 #include "encoder.h"
 #include "hid_keymap.h"
 #include "power_mgr.h"
+#include "usb_hid_transport.h"
 
+/* EC11 旋钮输入路径：gpio-qdec 事件转换为 HID 音量步进。 */
 LOG_MODULE_REGISTER(encoder, LOG_LEVEL_INF);
 
 #define ENCODER_NODE DT_NODELABEL(rotary_encoder)
@@ -22,6 +25,7 @@ LOG_MODULE_REGISTER(encoder, LOG_LEVEL_INF);
 #endif
 
 static const struct device *const encoder_dev = DEVICE_DT_GET(ENCODER_NODE);
+/* 累计旋转角度只用于软件状态/调试，不影响 HID 音量事件发送。 */
 static atomic_t total_degrees;
 
 int32_t encoder_get_total_degrees(void)
@@ -38,6 +42,7 @@ static void encoder_input_cb(struct input_event *evt, void *user_data)
 {
 	ARG_UNUSED(user_data);
 
+	/* gpio-qdec 把 EC11 A/B 相解码成 INPUT_REL_DIAL 相对位移事件。 */
 	if (evt->type != INPUT_EV_REL || evt->code != INPUT_REL_DIAL) {
 		return;
 	}
@@ -48,10 +53,12 @@ static void encoder_input_cb(struct input_event *evt, void *user_data)
 
 	int32_t delta_steps = evt->value;
 
+	/* 如果实物旋转方向和预期相反，可以用 Kconfig 反转方向。 */
 	if (IS_ENABLED(CONFIG_KBD_ENCODER_INVERT)) {
 		delta_steps = -delta_steps;
 	}
 
+	/* 把“格数”换算成角度，方便调试日志直观看旋转量。 */
 	int32_t delta_degrees =
 		delta_steps * CONFIG_KBD_ENCODER_DEGREES_PER_STEP;
 	int32_t accumulated =
@@ -61,6 +68,15 @@ static void encoder_input_cb(struct input_event *evt, void *user_data)
 
 	LOG_INF("encoder rotated: steps=%d degrees=%d total=%d",
 		delta_steps, delta_degrees, accumulated);
+
+	if (IS_ENABLED(CONFIG_KBD_USB_HID)) {
+		uint32_t steps = MIN((uint32_t)abs(delta_steps), 8U);
+
+		/* 限制单次事件的最大步数，避免噪声瞬间刷爆 USB HID 队列。 */
+		for (uint32_t i = 0; i < steps; i++) {
+			(void)usb_hid_transport_encoder(delta_steps > 0);
+		}
+	}
 
 	if (IS_ENABLED(CONFIG_KBD_HID_KEYMAP_PRESS_LOG)) {
 		hid_keymap_log_encoder(delta_steps > 0);

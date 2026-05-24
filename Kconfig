@@ -52,6 +52,48 @@ config KBD_HID_KEYMAP_PRESS_LOG
 	  page and usage ID when a mapped key is pressed. This is intended for
 	  bring-up before USB HID transport is connected.
 
+config KBD_USB_HID
+	bool "USB HID keyboard transport"
+	default y
+	depends on KBD_HID_KEYMAP
+	select USB_DEVICE_STACK_NEXT
+	select USBD_HID_SUPPORT
+	help
+	  Enable USB HID transport for keyboard and consumer control reports.
+
+config KBD_USB_HID_VID
+	hex "USB HID vendor ID"
+	default 0x2FE3
+	depends on KBD_USB_HID
+	help
+	  USB vendor ID used by the first-stage firmware. Replace before
+	  production with an assigned VID.
+
+config KBD_USB_HID_PID
+	hex "USB HID product ID"
+	default 0x0007
+	depends on KBD_USB_HID
+	help
+	  USB product ID used by the first-stage firmware.
+
+config KBD_USB_HID_MANUFACTURER
+	string "USB manufacturer string"
+	default "atlhxj"
+	depends on KBD_USB_HID
+
+config KBD_USB_HID_PRODUCT
+	string "USB product string"
+	default "Mini Keyboard USB HID"
+	depends on KBD_USB_HID
+
+config KBD_USB_HID_MAX_POWER_MA
+	int "USB max power in mA"
+	default 100
+	range 2 500
+	depends on KBD_USB_HID
+	help
+	  Max bus power reported in the USB configuration descriptor.
+
 config KBD_BATTERY_MONITOR
 	bool "Keyboard battery monitor"
 	default n

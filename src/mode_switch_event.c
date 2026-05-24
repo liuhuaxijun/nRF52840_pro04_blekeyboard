@@ -2,6 +2,7 @@
 
 #include <zephyr/logging/log.h>
 
+/* 携带去抖后模式切换结果的 CAF 事件类型。 */
 LOG_MODULE_REGISTER(mode_switch_event, LOG_LEVEL_INF);
 
 static void mode_switch_event_log(const struct app_event_header *eh)

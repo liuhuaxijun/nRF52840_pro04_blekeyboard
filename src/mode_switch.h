@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 
+/* 硬件模式开关的逻辑档位。 */
 enum mode_switch_mode {
 	MODE_SWITCH_MODE_USB = 0,
 	MODE_SWITCH_MODE_24G,

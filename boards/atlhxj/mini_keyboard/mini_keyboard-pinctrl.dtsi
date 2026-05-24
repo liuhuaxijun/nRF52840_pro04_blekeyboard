@@ -1,6 +1,7 @@
 &pinctrl {
 	i2c1_default: i2c1_default {
 		group1 {
+			/* IP5306 I2C 总线使用的 TWIM1 引脚分配。 */
 			psels = <NRF_PSEL(TWIM_SCL, 0, 24)>,
 				<NRF_PSEL(TWIM_SDA, 1, 0)>;
 		};

@@ -7,6 +7,7 @@
 
 #include "mode_switch.h"
 
+/* ADC 模式开关完成去抖后发布的应用事件。 */
 struct mode_switch_event {
 	struct app_event_header header;
 	enum mode_switch_mode mode;
