@@ -8,6 +8,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/util.h>
 
+#include "hid_keymap.h"
 #include "power_mgr.h"
 
 LOG_MODULE_REGISTER(matrix_scan, LOG_LEVEL_INF);
@@ -46,8 +47,13 @@ static void matrix_coord_input_cb(struct input_event *evt, void *user_data)
 	power_mgr_mark_activity();
 
 	if (evt->value == 1) {
-		LOG_INF("matrix key pressed: coord=[%u,%u]",
-			matrix_coord.row, matrix_coord.col);
+		/* LOG_INF("matrix key pressed: coord=[%u,%u]",
+		 *	matrix_coord.row, matrix_coord.col);
+		 */
+
+		if (IS_ENABLED(CONFIG_KBD_HID_KEYMAP_PRESS_LOG)) {
+			hid_keymap_log_key_press(matrix_coord.row, matrix_coord.col);
+		}
 	}
 }
 

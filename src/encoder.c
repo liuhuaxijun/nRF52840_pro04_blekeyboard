@@ -10,6 +10,7 @@
 #include <zephyr/sys/util.h>
 
 #include "encoder.h"
+#include "hid_keymap.h"
 #include "power_mgr.h"
 
 LOG_MODULE_REGISTER(encoder, LOG_LEVEL_INF);
@@ -60,6 +61,10 @@ static void encoder_input_cb(struct input_event *evt, void *user_data)
 
 	LOG_INF("encoder rotated: steps=%d degrees=%d total=%d",
 		delta_steps, delta_degrees, accumulated);
+
+	if (IS_ENABLED(CONFIG_KBD_HID_KEYMAP_PRESS_LOG)) {
+		hid_keymap_log_encoder(delta_steps > 0);
+	}
 }
 
 INPUT_CALLBACK_DEFINE(DEVICE_DT_GET(ENCODER_NODE), encoder_input_cb, NULL);

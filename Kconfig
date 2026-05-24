@@ -28,6 +28,30 @@ config KBD_ENCODER_INVERT
 	  Invert the sign of encoder steps and degrees if the measured clockwise
 	  direction is opposite to the product definition.
 
+config KBD_HID_KEYMAP
+	bool "Keyboard HID keymap"
+	default y
+	help
+	  Enable the table-driven mapping from matrix coordinates and encoder
+	  direction to HID usage values. This module does not send reports by
+	  itself; USB and BLE HID transports should reuse the same mapping.
+
+config KBD_HID_KEYMAP_DEBUG_LOG
+	bool "Print the full HID keymap at boot"
+	depends on KBD_HID_KEYMAP
+	help
+	  Print the complete coordinate-to-HID usage table during bring-up.
+	  Disable for normal firmware.
+
+config KBD_HID_KEYMAP_PRESS_LOG
+	bool "Print HID usage on key press"
+	default y
+	depends on KBD_HID_KEYMAP
+	help
+	  Print matrix coordinate, internal key value, HID report type, usage
+	  page and usage ID when a mapped key is pressed. This is intended for
+	  bring-up before USB HID transport is connected.
+
 config KBD_BATTERY_MONITOR
 	bool "Keyboard battery monitor"
 	default n
