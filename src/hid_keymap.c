@@ -8,16 +8,44 @@
 
 #include "hid_keymap.h"
 
-/* 产品静态键位表：矩阵坐标/旋钮方向映射到 HID usage。 */
+/*
+ * HID 键位映射模块。
+ *
+ * 上游输入：
+ *   matrix_scan.c 给出原始矩阵坐标 [row,col]
+ *   encoder.c 给出旋钮方向 clockwise / counter-clockwise
+ *
+ * 本模块职责：
+ *   把“硬件输入位置”翻译成“USB/BLE 主机能理解的 HID usage”。
+ *
+ * 这样做的好处：
+ *   矩阵扫描层不需要知道 HID 编码；
+ *   USB/BLE 传输层也不需要知道键盘物理布局；
+ *   后续改键位时主要改这个表。
+ */
 LOG_MODULE_REGISTER(hid_keymap, LOG_LEVEL_INF);
 
+/* HID Usage Page: 0x07 是普通键盘/小键盘，0x0c 是多媒体控制。 */
 #define HID_USAGE_PAGE_KEYBOARD 0x07
 #define HID_USAGE_PAGE_CONSUMER 0x0c
 
+/* Consumer Page 里的几个常用 usage。 */
 #define HID_USAGE_CONSUMER_MUTE 0x00e2
 #define HID_USAGE_CONSUMER_VOLUME_INCREMENT 0x00e9
 #define HID_USAGE_CONSUMER_VOLUME_DECREMENT 0x00ea
 
+/*
+ * 矩阵键位表。
+ *
+ * 每一项格式：
+ *   row, col,
+ *   项目内部键名,
+ *   report 类型,
+ *   HID usage page,
+ *   HID usage id,
+ *   给人看的产品值,
+ *   给日志看的 usage 名称
+ */
 static const struct hid_keymap_entry matrix_keymap[] = {
 	/* 旋钮按压开关接入矩阵坐标 [0,3]。 */
 	{ 0, 3, KBD_KEY_MUTE, HID_KEYMAP_REPORT_CONSUMER,
@@ -47,12 +75,17 @@ static const struct hid_keymap_entry matrix_keymap[] = {
 };
 
 static const struct hid_keymap_entry encoder_cw = {
+	/*
+	 * 旋钮顺时针不是矩阵坐标事件。
+	 * 这里 row/col 只是占位，真正判断旋钮方向靠 hid_keymap_lookup_encoder()。
+	 */
 	0, 3, KBD_KEY_VOL_UP, HID_KEYMAP_REPORT_CONSUMER,
 	HID_USAGE_PAGE_CONSUMER, HID_USAGE_CONSUMER_VOLUME_INCREMENT,
 	"volume_up", "vol+"
 };
 
 static const struct hid_keymap_entry encoder_ccw = {
+	/* 旋钮逆时针对应 Consumer Control 的音量减。 */
 	0, 3, KBD_KEY_VOL_DOWN, HID_KEYMAP_REPORT_CONSUMER,
 	HID_USAGE_PAGE_CONSUMER, HID_USAGE_CONSUMER_VOLUME_DECREMENT,
 	"volume_down", "vol-"
@@ -60,6 +93,10 @@ static const struct hid_keymap_entry encoder_ccw = {
 
 const struct hid_keymap_entry *hid_keymap_lookup(uint8_t row, uint8_t col)
 {
+	/*
+	 * 线性查表足够简单可靠。
+	 * 当前只有 18 个左右键位，不需要为了性能引入复杂索引。
+	 */
 	for (size_t i = 0; i < ARRAY_SIZE(matrix_keymap); i++) {
 		if (matrix_keymap[i].row == row && matrix_keymap[i].col == col) {
 			return &matrix_keymap[i];
@@ -71,6 +108,7 @@ const struct hid_keymap_entry *hid_keymap_lookup(uint8_t row, uint8_t col)
 
 const struct hid_keymap_entry *hid_keymap_lookup_encoder(bool clockwise)
 {
+	/* 旋钮方向只有两种，直接返回对应静态表项。 */
 	return clockwise ? &encoder_cw : &encoder_ccw;
 }
 
@@ -137,6 +175,10 @@ const char *hid_keymap_key_name(enum hid_keymap_key key)
 
 static void log_entry(const char *prefix, const struct hid_keymap_entry *entry)
 {
+	/*
+	 * Keyboard usage 通常 1 字节，用 0x%02x 打印；
+	 * Consumer usage 通常 16 bit，用 0x%04x 打印。
+	 */
 	if (entry->report == HID_KEYMAP_REPORT_KEYBOARD) {
 		LOG_INF("%s value=%s usage=0x%02x (%s) key=%s report=%s page=0x%02x",
 			prefix, entry->value, entry->usage_id, entry->usage_name,
@@ -157,6 +199,7 @@ void hid_keymap_log_key_press(uint8_t row, uint8_t col)
 	const struct hid_keymap_entry *entry = hid_keymap_lookup(row, col);
 
 	if (entry == NULL) {
+		/* 坐标能扫到但表里没有，通常是 DTS mask/keymap 或表项漏配。 */
 		LOG_WRN("hid_keymap: unmapped coord=[%u,%u]", row, col);
 		return;
 	}
@@ -199,6 +242,10 @@ void hid_keymap_log_encoder(bool clockwise)
 
 static int hid_keymap_init(void)
 {
+	/*
+	 * 启动时打印完整映射表很有用，但日志很多。
+	 * 所以只在 CONFIG_KBD_HID_KEYMAP_DEBUG_LOG=y 时打开。
+	 */
 	if (!IS_ENABLED(CONFIG_KBD_HID_KEYMAP_DEBUG_LOG)) {
 		return 0;
 	}

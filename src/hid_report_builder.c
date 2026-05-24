@@ -7,7 +7,16 @@
 
 #include "hid_report_builder.h"
 
-/* 维护当前键盘状态，并序列化 Keyboard/Consumer HID report。 */
+/*
+ * 这个数组就是“当前仍然处于按下状态的普通键集合”。
+ *
+ * HID boot keyboard report 不是每次只发一个键，而是每帧发：
+ *   当前最多 6 个还按着的键
+ *
+ * 例如同时按下 7 和 8，这里可能保存：
+ *   keyboard_usages[0] = 0x5f  // keypad 7
+ *   keyboard_usages[1] = 0x60  // keypad 8
+ */
 static uint8_t keyboard_usages[HID_KEYBOARD_MAX_KEYS];
 
 void hid_report_builder_reset(void)
@@ -43,6 +52,13 @@ static int find_empty_slot(void)
 static void fill_keyboard_report(uint8_t report[HID_KEYBOARD_REPORT_SIZE])
 {
 	/* Report ID + 修饰键 + 保留字节 + 6 键无冲 usage 槽。 */
+	/*
+	 * 注意这里的 report[0] 是 Report ID。
+	 * 所以真正的 boot keyboard 8 字节内容向后偏移了一位：
+	 *   report[1] modifier
+	 *   report[2] reserved
+	 *   report[3..8] key usages
+	 */
 	report[0] = HID_REPORT_ID_KEYBOARD;
 	report[1] = 0;
 	report[2] = 0;
@@ -52,6 +68,10 @@ static void fill_keyboard_report(uint8_t report[HID_KEYBOARD_REPORT_SIZE])
 int hid_report_builder_keyboard_update(uint16_t usage, bool pressed,
 				       uint8_t report[HID_KEYBOARD_REPORT_SIZE])
 {
+	/*
+	 * 本项目第一版只处理普通 Keyboard Page usage。
+	 * Keyboard report 的普通键 usage 用 1 字节表示，因此不能超过 0xff。
+	 */
 	if (usage == 0 || usage > UINT8_MAX) {
 		return -EINVAL;
 	}
@@ -65,6 +85,7 @@ int hid_report_builder_keyboard_update(uint16_t usage, bool pressed,
 		if (idx < 0) {
 			idx = find_empty_slot();
 			if (idx < 0) {
+				/* 6 个槽都满了，无法再塞入第 7 个普通键。 */
 				return idx;
 			}
 
@@ -75,6 +96,7 @@ int hid_report_builder_keyboard_update(uint16_t usage, bool pressed,
 		keyboard_usages[idx] = 0;
 	}
 
+	/* 无论按下还是释放，最后都根据当前状态重新生成一整帧 report。 */
 	fill_keyboard_report(report);
 	return 0;
 }

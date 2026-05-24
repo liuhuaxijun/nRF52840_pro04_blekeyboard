@@ -20,7 +20,19 @@
 #include "hid_report_builder.h"
 #include "usb_hid_transport.h"
 
-/* USB HID 传输层：负责枚举、report 排队和提交给主机。 */
+/*
+ * USB HID 传输层。
+ *
+ * 上游输入：
+ *   matrix_scan.c -> usb_hid_transport_matrix_key()
+ *   encoder.c     -> usb_hid_transport_encoder()
+ *
+ * 本模块职责：
+ *   1. 描述 HID report 格式；
+ *   2. 初始化 USB device 和 HID class；
+ *   3. 把按键 report 放入队列；
+ *   4. 由独立线程提交给 USB 主机。
+ */
 LOG_MODULE_REGISTER(usb_hid_transport, LOG_LEVEL_INF);
 
 #define USB_HID_REPORT_QUEUE_LEN 16
@@ -41,7 +53,10 @@ struct usb_hid_report_msg {
 };
 
 static const uint8_t hid_report_desc[] = {
-	/* Report ID 1: keyboard boot-style input report. */
+	/*
+	 * Report ID 1: 键盘输入 report。
+	 * 包含 modifier、reserved、最多 6 个普通键 usage。
+	 */
 	HID_USAGE_PAGE(HID_USAGE_GEN_DESKTOP),
 	HID_USAGE(HID_USAGE_GEN_DESKTOP_KEYBOARD),
 	HID_COLLECTION(HID_COLLECTION_APPLICATION),
@@ -67,7 +82,10 @@ static const uint8_t hid_report_desc[] = {
 		HID_INPUT(0x00),
 	HID_END_COLLECTION,
 
-	/* Report ID 2: consumer control 16-bit usage. */
+	/*
+	 * Report ID 2: Consumer Control report。
+	 * 用于静音、音量加、音量减这类多媒体控制。
+	 */
 	HID_USAGE_PAGE(0x0c),
 	HID_USAGE(0x01),
 	HID_COLLECTION(HID_COLLECTION_APPLICATION),
@@ -87,6 +105,7 @@ USBD_DEVICE_DEFINE(kbd_usbd,
 		   CONFIG_KBD_USB_HID_VID,
 		   CONFIG_KBD_USB_HID_PID);
 
+/* USB 字符串描述符：语言、厂商、产品名来自 Kconfig。 */
 USBD_DESC_LANG_DEFINE(kbd_lang);
 USBD_DESC_MANUFACTURER_DEFINE(kbd_mfr, CONFIG_KBD_USB_HID_MANUFACTURER);
 USBD_DESC_PRODUCT_DEFINE(kbd_product, CONFIG_KBD_USB_HID_PRODUCT);
@@ -97,6 +116,7 @@ USBD_CONFIGURATION_DEFINE(kbd_fs_config, USB_SCD_REMOTE_WAKEUP,
 
 K_MSGQ_DEFINE(report_msgq, sizeof(struct usb_hid_report_msg),
 	      USB_HID_REPORT_QUEUE_LEN, 1);
+/* 确保上一帧 HID report 完成后，再提交下一帧。 */
 K_SEM_DEFINE(report_done_sem, 1, 1);
 
 static const char *const class_blocklist[] = {
@@ -139,6 +159,7 @@ static int enqueue_consumer_usage(uint16_t usage)
 	int err;
 
 	hid_report_builder_consumer(usage, report);
+	/* 先发送按下。 */
 	err = enqueue_report(report, sizeof(report));
 	if (err) {
 		return err;
@@ -146,6 +167,7 @@ static int enqueue_consumer_usage(uint16_t usage)
 
 	/* Consumer 控制是瞬时动作：发送按下后立刻发送释放。 */
 	hid_report_builder_consumer(0, report);
+	/* 再发送释放，主机才会认为这是一次完整短按。 */
 	return enqueue_report(report, sizeof(report));
 }
 
@@ -190,6 +212,7 @@ int usb_hid_transport_matrix_key(uint8_t row, uint8_t col, bool pressed)
 
 int usb_hid_transport_encoder(bool clockwise)
 {
+	/* 旋钮方向通过 hid_keymap 转换成音量加/减 usage。 */
 	const struct hid_keymap_entry *entry = hid_keymap_lookup_encoder(clockwise);
 
 	if (!usb_hid_transport_ready()) {
@@ -257,6 +280,7 @@ static void hid_input_report_done(const struct device *dev,
 	ARG_UNUSED(dev);
 	ARG_UNUSED(report);
 
+	/* HID driver 通知上一帧发送完成，释放发送线程的信号量。 */
 	k_sem_give(&report_done_sem);
 }
 
@@ -270,6 +294,7 @@ static int hid_get_report(const struct device *dev,
 	ARG_UNUSED(len);
 	ARG_UNUSED(buf);
 
+	/* 第一版不支持主机主动读取输入 report，返回空成功即可。 */
 	return 0;
 }
 
@@ -283,12 +308,14 @@ static int hid_set_report(const struct device *dev,
 	ARG_UNUSED(len);
 	ARG_UNUSED(buf);
 
+	/* 第一版暂不处理 Output/Feature report，例如 Num Lock LED。 */
 	return -ENOTSUP;
 }
 
 static void hid_set_idle(const struct device *dev,
 			 const uint8_t id, const uint32_t duration)
 {
+	/* Boot keyboard idle rate 第一版不使用，但回调必须存在。 */
 	ARG_UNUSED(dev);
 	ARG_UNUSED(id);
 	ARG_UNUSED(duration);
@@ -299,6 +326,7 @@ static uint32_t hid_get_idle(const struct device *dev, const uint8_t id)
 	ARG_UNUSED(dev);
 	ARG_UNUSED(id);
 
+	/* 返回 0 表示没有额外 idle 周期要求。 */
 	return 0;
 }
 
@@ -309,6 +337,7 @@ static void hid_set_protocol(const struct device *dev, const uint8_t proto)
 }
 
 static const struct hid_device_ops hid_ops = {
+	/* HID class driver 通过这些回调通知状态、完成发送或处理主机请求。 */
 	.iface_ready = hid_iface_ready,
 	.get_report = hid_get_report,
 	.set_report = hid_set_report,
@@ -321,8 +350,10 @@ static const struct hid_device_ops hid_ops = {
 static void usb_msg_cb(struct usbd_context *const usbd_ctx,
 		       const struct usbd_msg *const msg)
 {
+	/* USB device 栈的全局状态消息回调。 */
 	switch (msg->type) {
 	case USBD_MSG_CONFIGURATION:
+		/* 主机完成/取消配置时，更新是否允许发送 HID 输入。 */
 		if (msg->status != 0) {
 			atomic_set_bit(&usb_hid_state, USB_HID_CONFIGURED);
 			LOG_INF("USB configured");
@@ -334,11 +365,13 @@ static void usb_msg_cb(struct usbd_context *const usbd_ctx,
 		}
 		break;
 	case USBD_MSG_VBUS_READY:
+		/* 检测到 USB 供电后启用 USBD。 */
 		if (usbd_enable(usbd_ctx)) {
 			LOG_ERR("Failed to enable USBD");
 		}
 		break;
 	case USBD_MSG_VBUS_REMOVED:
+		/* USB 拔出时清空状态和队列，避免下次连接残留按键。 */
 		atomic_clear(&usb_hid_state);
 		hid_report_builder_reset();
 		k_msgq_purge(&report_msgq);
@@ -355,12 +388,14 @@ static int usb_hid_transport_init(void)
 {
 	int err;
 
+	/* 获取 DTS 中 zephyr,hid-device 节点对应的 HID 设备。 */
 	hid_dev = DEVICE_DT_GET_ONE(zephyr_hid_device);
 	if (!device_is_ready(hid_dev)) {
 		LOG_ERR("HID device is not ready");
 		return -ENODEV;
 	}
 
+	/* 把 HID report descriptor 和回调表注册给 HID class driver。 */
 	err = hid_device_register(hid_dev, hid_report_desc,
 				  sizeof(hid_report_desc), &hid_ops);
 	if (err) {
@@ -368,6 +403,7 @@ static int usb_hid_transport_init(void)
 		return err;
 	}
 
+	/* 逐项添加 USB 描述符和配置。 */
 	err = usbd_add_descriptor(&kbd_usbd, &kbd_lang);
 	if (err) {
 		LOG_ERR("Failed to add USB language descriptor, err=%d", err);
@@ -392,6 +428,7 @@ static int usb_hid_transport_init(void)
 		return err;
 	}
 
+	/* 注册当前配置下所有 USB class，本工程主要是 HID class。 */
 	err = usbd_register_all_classes(&kbd_usbd, USBD_SPEED_FS, 1,
 					class_blocklist);
 	if (err) {
@@ -400,14 +437,17 @@ static int usb_hid_transport_init(void)
 	}
 
 	usbd_device_set_code_triple(&kbd_usbd, USBD_SPEED_FS, 0, 0, 0);
+	/* 当前设备按总线供电处理，不声明 self-powered。 */
 	usbd_self_powered(&kbd_usbd, false);
 
+	/* 注册 USB 状态消息回调，例如 VBUS 插拔、配置完成。 */
 	err = usbd_msg_register_cb(&kbd_usbd, usb_msg_cb);
 	if (err) {
 		LOG_ERR("Failed to register USB message callback, err=%d", err);
 		return err;
 	}
 
+	/* 初始化 USBD 上下文。 */
 	err = usbd_init(&kbd_usbd);
 	if (err) {
 		LOG_ERR("Failed to initialize USBD, err=%d", err);
@@ -415,6 +455,7 @@ static int usb_hid_transport_init(void)
 	}
 
 	if (!usbd_can_detect_vbus(&kbd_usbd)) {
+		/* 如果硬件/驱动不能检测 VBUS，就直接启用 USB device。 */
 		err = usbd_enable(&kbd_usbd);
 		if (err) {
 			LOG_ERR("Failed to enable USBD, err=%d", err);
@@ -426,5 +467,6 @@ static int usb_hid_transport_init(void)
 	return 0;
 }
 
+/* USB HID transport 在 Zephyr APPLICATION 初始化阶段启动。 */
 SYS_INIT(usb_hid_transport_init, APPLICATION,
 	 CONFIG_APPLICATION_INIT_PRIORITY);

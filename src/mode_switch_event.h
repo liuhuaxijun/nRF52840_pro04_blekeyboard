@@ -7,7 +7,12 @@
 
 #include "mode_switch.h"
 
-/* ADC 模式开关完成去抖后发布的应用事件。 */
+/*
+ * ADC 模式开关完成去抖后发布的应用事件。
+ *
+ * mode 是最终逻辑档位；
+ * voltage_mv/adc_raw 保留原始读数，方便调试阈值是否合理。
+ */
 struct mode_switch_event {
 	struct app_event_header header;
 	enum mode_switch_mode mode;
