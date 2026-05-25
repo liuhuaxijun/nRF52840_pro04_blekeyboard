@@ -18,7 +18,7 @@ LOG_MODULE_REGISTER(connection_manager, LOG_LEVEL_INF);
 static enum mode_switch_mode active_mode = MODE_SWITCH_MODE_USB;
 static struct k_work_delayable mode_sync_work;
 
-static bool force_ble_mode_enabled(void)
+static bool ble_force_advertising_enabled(void)
 {
 	return IS_ENABLED(CONFIG_KBD_BLE_HID_FORCE_ADVERTISING) &&
 	       IS_ENABLED(CONFIG_KBD_BLE_HID);
@@ -44,12 +44,6 @@ static void release_active_transport(void)
 
 static void apply_mode(enum mode_switch_mode mode)
 {
-	if (force_ble_mode_enabled() && mode != MODE_SWITCH_MODE_BLE) {
-		LOG_WRN("Ignoring mode switch %s while BLE force mode is enabled",
-			mode_switch_mode_name(mode));
-		mode = MODE_SWITCH_MODE_BLE;
-	}
-
 	if (mode == active_mode) {
 		return;
 	}
@@ -57,7 +51,11 @@ static void apply_mode(enum mode_switch_mode mode)
 	release_active_transport();
 
 	if (active_mode == MODE_SWITCH_MODE_BLE && IS_ENABLED(CONFIG_KBD_BLE_HID)) {
-		(void)ble_hid_transport_stop();
+		if (ble_force_advertising_enabled()) {
+			LOG_INF("BLE HID remains started for force advertising");
+		} else {
+			(void)ble_hid_transport_stop();
+		}
 	}
 
 	active_mode = mode;
@@ -142,19 +140,20 @@ static void mode_sync_work_handler(struct k_work *work)
 	apply_mode(mode_switch_get_mode());
 }
 
-static void force_ble_advertising_if_enabled(void)
+static void start_forced_ble_advertising_if_enabled(void)
 {
-	if (!force_ble_mode_enabled()) {
+	if (!ble_force_advertising_enabled() || active_mode == MODE_SWITCH_MODE_BLE) {
 		return;
 	}
 
-	LOG_WRN("BLE HID force mode is enabled for bring-up");
-	apply_mode(MODE_SWITCH_MODE_BLE);
+	LOG_WRN("BLE HID force advertising is enabled; active transport remains %s",
+		mode_switch_mode_name(active_mode));
+	(void)ble_hid_transport_start();
 }
 
 static int connection_manager_init(void)
 {
-	active_mode = (mode_switch_is_valid() && !force_ble_mode_enabled()) ?
+	active_mode = mode_switch_is_valid() ?
 		      mode_switch_get_mode() : MODE_SWITCH_MODE_USB;
 	k_work_init_delayable(&mode_sync_work, mode_sync_work_handler);
 
@@ -162,7 +161,7 @@ static int connection_manager_init(void)
 		(void)ble_hid_transport_start();
 	}
 
-	force_ble_advertising_if_enabled();
+	start_forced_ble_advertising_if_enabled();
 
 	(void)k_work_schedule(&mode_sync_work, K_MSEC(500));
 
