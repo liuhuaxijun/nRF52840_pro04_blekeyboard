@@ -8,9 +8,9 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/util.h>
 
+#include "connection_manager.h"
 #include "hid_keymap.h"
 #include "power_mgr.h"
-#include "usb_hid_transport.h"
 
 /* HID 使用的原始矩阵路径：[row,col] -> keymap -> transport。 */
 LOG_MODULE_REGISTER(matrix_scan, LOG_LEVEL_INF);
@@ -61,10 +61,10 @@ static void matrix_coord_input_cb(struct input_event *evt, void *user_data)
 	/* 任意按键按下/释放都算用户活动，用于退出或延后低功耗状态。 */
 	power_mgr_mark_activity();
 
-	if (IS_ENABLED(CONFIG_KBD_USB_HID)) {
+	if (IS_ENABLED(CONFIG_KBD_CONNECTION_MANAGER)) {
 		/* HID 路径直接使用原始矩阵坐标，避免依赖 Linux input code 二次转换。 */
-		(void)usb_hid_transport_matrix_key(matrix_coord.row, matrix_coord.col,
-						   evt->value != 0);
+		(void)connection_manager_matrix_key(matrix_coord.row, matrix_coord.col,
+						    evt->value != 0);
 	}
 
 	if (evt->value == 1) {

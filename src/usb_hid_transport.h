@@ -11,6 +11,7 @@
  * encoder() 接收旋钮方向，并生成音量加/减 Consumer report。
  */
 bool usb_hid_transport_ready(void);
+int usb_hid_transport_release_all(void);
 int usb_hid_transport_matrix_key(uint8_t row, uint8_t col, bool pressed);
 int usb_hid_transport_encoder(bool clockwise);
 

@@ -226,6 +226,29 @@ int usb_hid_transport_encoder(bool clockwise)
 	return enqueue_consumer_usage(entry->usage_id);
 }
 
+int usb_hid_transport_release_all(void)
+{
+	uint8_t keyboard_report[HID_KEYBOARD_REPORT_SIZE] = {
+		HID_REPORT_ID_KEYBOARD,
+	};
+	uint8_t consumer_report[HID_CONSUMER_REPORT_SIZE];
+	int err;
+
+	hid_report_builder_consumer(0, consumer_report);
+	hid_report_builder_reset();
+
+	if (!usb_hid_transport_ready()) {
+		return -ENOTCONN;
+	}
+
+	err = enqueue_report(keyboard_report, sizeof(keyboard_report));
+	if (err) {
+		return err;
+	}
+
+	return enqueue_report(consumer_report, sizeof(consumer_report));
+}
+
 static void usb_hid_thread(void)
 {
 	while (true) {

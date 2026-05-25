@@ -10,10 +10,10 @@
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
 
+#include "connection_manager.h"
 #include "encoder.h"
 #include "hid_keymap.h"
 #include "power_mgr.h"
-#include "usb_hid_transport.h"
 
 /*
  * EC11 旋钮输入模块。
@@ -82,12 +82,12 @@ static void encoder_input_cb(struct input_event *evt, void *user_data)
 	LOG_INF("encoder rotated: steps=%d degrees=%d total=%d",
 		delta_steps, delta_degrees, accumulated);
 
-	if (IS_ENABLED(CONFIG_KBD_USB_HID)) {
+	if (IS_ENABLED(CONFIG_KBD_CONNECTION_MANAGER)) {
 		uint32_t steps = MIN((uint32_t)abs(delta_steps), 8U);
 
-		/* 限制单次事件的最大步数，避免噪声瞬间刷爆 USB HID 队列。 */
+		/* 限制单次事件的最大步数，避免噪声瞬间刷爆 HID 队列。 */
 		for (uint32_t i = 0; i < steps; i++) {
-			(void)usb_hid_transport_encoder(delta_steps > 0);
+			(void)connection_manager_encoder(delta_steps > 0);
 		}
 	}
 

@@ -52,6 +52,16 @@ config KBD_HID_KEYMAP_PRESS_LOG
 	  page and usage ID when a mapped key is pressed. This is intended for
 	  bring-up before USB HID transport is connected.
 
+config KBD_CONNECTION_MANAGER
+	bool "Keyboard active HID transport manager"
+	default y if KBD_USB_HID || KBD_BLE_HID
+	depends on KBD_HID_KEYMAP
+	depends on KBD_MODE_SWITCH
+	help
+	  Route matrix and encoder input to the active transport selected by
+	  the physical USB / 2.4G / BLE mode switch. The 2.4G mode is reserved
+	  in the first implementation and does not send HID input.
+
 config KBD_USB_HID
 	bool "USB HID keyboard transport"
 	default y
@@ -85,6 +95,61 @@ config KBD_USB_HID_PRODUCT
 	string "USB product string"
 	default "Mini Keyboard USB HID"
 	depends on KBD_USB_HID
+
+config KBD_BLE_HID
+	bool "BLE HID keyboard transport"
+	default n
+	depends on KBD_HID_KEYMAP
+	select BT
+	select BT_PERIPHERAL
+	select BT_SMP
+	select BT_HIDS
+	select BT_CONN_CTX
+	select BT_BAS
+	select BT_DIS
+	help
+	  Enable BLE HID over GATT Profile transport for keyboard and consumer
+	  control reports. Matrix and encoder input should reach this module
+	  through the connection manager, not directly from input callbacks.
+
+config KBD_BLE_HID_SWIFT_PAIR
+	bool "Advertise Microsoft Swift Pair payload"
+	default y
+	depends on KBD_BLE_HID
+	help
+	  Add the Microsoft Swift Pair manufacturer data section to the primary
+	  BLE advertising packet while BLE HID advertising is active.
+
+config KBD_BLE_HID_FORCE_ADVERTISING
+	bool "Force BLE HID advertising during bring-up"
+	default n
+	depends on KBD_BLE_HID
+	help
+	  Start BLE HID advertising after boot even if the physical mode switch
+	  is not currently classified as BLE. This is intended for board bring-up
+	  and Windows discovery debugging only; disable it after the ADC mode
+	  switch thresholds are validated.
+
+config KBD_BLE_HID_RANDOM_IDENTITY
+	bool "Use a generated BLE identity for HID advertising"
+	default n
+	depends on KBD_BLE_HID
+	help
+	  Use a generated random static BLE identity for HID advertising instead
+	  of the controller default identity. This helps during bring-up when a
+	  host has stale bonding data cached for the controller public address.
+
+config KBD_BLE_HID_DEBUG_LOG
+	bool "BLE HID debug logging"
+	depends on KBD_BLE_HID
+
+config KBD_RF_2G
+	bool "Reserved 2.4G transport"
+	default n
+	help
+	  Reserve the build-time switch for a future 2.4G transport. The first
+	  implementation intentionally does not implement radio, dongle,
+	  pairing, encryption, or retry logic.
 
 config KBD_LED_EFFECT
 	bool "Keyboard WS2812 key fade lighting"
