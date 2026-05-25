@@ -18,12 +18,12 @@ target_sources(app PRIVATE
 target_sources_ifdef(CONFIG_KBD_HID_KEYMAP app PRIVATE src/hid_keymap.c)
 # 可选功能模块只在对应 Kconfig 开关启用时编译。
 target_sources_ifdef(CONFIG_KBD_USB_HID app PRIVATE src/hid_report_builder.c src/usb_hid_transport.c)
+target_sources_ifdef(CONFIG_USBD_CDC_ACM_CLASS app PRIVATE src/host_cdc_protocol.c)
 target_sources_ifdef(CONFIG_INPUT_GPIO_QDEC app PRIVATE src/encoder.c)
 target_sources_ifdef(CONFIG_KBD_BATTERY_MONITOR app PRIVATE src/battery.c)
 target_sources_ifdef(CONFIG_KBD_MODE_SWITCH app PRIVATE src/mode_switch.c src/mode_switch_event.c)
 target_sources_ifdef(CONFIG_KBD_IP5306 app PRIVATE src/ip5306.c src/ip5306_event.c)
 target_sources_ifdef(CONFIG_KBD_LED_EFFECT app PRIVATE
-    src/matrix_key_event.c
     src/led_effect_event.c
     src/led_strip_service.c
 )

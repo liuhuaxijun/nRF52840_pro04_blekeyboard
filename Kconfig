@@ -122,6 +122,16 @@ config KBD_LED_EFFECT_DEFAULT_BRIGHTNESS
 	range 0 100
 	depends on KBD_LED_EFFECT
 
+config KBD_LED_EFFECT_BASE_BRIGHTNESS
+	int "LED strip base color brightness percent"
+	default 5
+	range 0 100
+	depends on KBD_LED_EFFECT
+	help
+	  Constant background brightness used while the keyboard is awake. The
+	  strip is still cleared and powered off when the application enters
+	  low-power state.
+
 config KBD_LED_EFFECT_FADE_MS
 	int "LED key fade duration in milliseconds"
 	default 450

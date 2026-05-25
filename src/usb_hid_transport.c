@@ -436,7 +436,12 @@ static int usb_hid_transport_init(void)
 		return err;
 	}
 
-	usbd_device_set_code_triple(&kbd_usbd, USBD_SPEED_FS, 0, 0, 0);
+	if (IS_ENABLED(CONFIG_USBD_CDC_ACM_CLASS)) {
+		usbd_device_set_code_triple(&kbd_usbd, USBD_SPEED_FS,
+					    USB_BCC_MISCELLANEOUS, 0x02, 0x01);
+	} else {
+		usbd_device_set_code_triple(&kbd_usbd, USBD_SPEED_FS, 0, 0, 0);
+	}
 	/* 当前设备按总线供电处理，不声明 self-powered。 */
 	usbd_self_powered(&kbd_usbd, false);
 

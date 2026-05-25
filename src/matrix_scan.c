@@ -9,7 +9,6 @@
 #include <zephyr/sys/util.h>
 
 #include "hid_keymap.h"
-#include "matrix_key_event.h"
 #include "power_mgr.h"
 #include "usb_hid_transport.h"
 
@@ -23,10 +22,6 @@ LOG_MODULE_REGISTER(matrix_scan, LOG_LEVEL_INF);
 #endif
 
 static const struct device *const matrix_dev = DEVICE_DT_GET(MATRIX_NODE);
-
-#ifndef APP_EVENT_SUBMIT
-#define APP_EVENT_SUBMIT EVENT_SUBMIT
-#endif
 
 /*
  * gpio-kbd-matrix 发送一次按键事件前，会先发送坐标：
@@ -65,15 +60,6 @@ static void matrix_coord_input_cb(struct input_event *evt, void *user_data)
 
 	/* 任意按键按下/释放都算用户活动，用于退出或延后低功耗状态。 */
 	power_mgr_mark_activity();
-
-#if IS_ENABLED(CONFIG_KBD_LED_EFFECT)
-	struct matrix_key_event *event = new_matrix_key_event();
-
-	event->row = matrix_coord.row;
-	event->col = matrix_coord.col;
-	event->pressed = evt->value == 1;
-	APP_EVENT_SUBMIT(event);
-#endif
 
 	if (IS_ENABLED(CONFIG_KBD_USB_HID)) {
 		/* HID 路径直接使用原始矩阵坐标，避免依赖 Linux input code 二次转换。 */

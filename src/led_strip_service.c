@@ -4,7 +4,10 @@
 #include <string.h>
 
 #include <app_event_manager.h>
+#include <caf/events/button_event.h>
+#include <caf/events/power_event.h>
 #include <zephyr/device.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/led_strip.h>
 #include <zephyr/init.h>
@@ -13,7 +16,6 @@
 #include <zephyr/sys/util.h>
 
 #include "led_effect_event.h"
-#include "matrix_key_event.h"
 
 LOG_MODULE_REGISTER(led_strip_service, LOG_LEVEL_INF);
 
@@ -22,8 +24,6 @@ LOG_MODULE_REGISTER(led_strip_service, LOG_LEVEL_INF);
 #define LED_STRIP_NODE DT_NODELABEL(rgb_strip)
 #define LED_POWER_NODE DT_NODELABEL(rgb_pwr_en)
 #define LED_COUNT DT_PROP(LED_STRIP_NODE, chain_length)
-#define ENCODER_PRESS_ROW 0
-#define ENCODER_PRESS_COL 3
 
 #ifndef APP_EVENT_SUBMIT
 #define APP_EVENT_SUBMIT EVENT_SUBMIT
@@ -34,14 +34,16 @@ LOG_MODULE_REGISTER(led_strip_service, LOG_LEVEL_INF);
 #endif
 
 struct key_led_map {
-	uint8_t row;
-	uint8_t col;
+	uint16_t key_id;
 	uint8_t index;
 };
 
 struct led_effect_state {
 	uint32_t start_ms;
 	uint16_t fade_ms;
+	uint8_t red;
+	uint8_t green;
+	uint8_t blue;
 	bool active;
 };
 
@@ -51,6 +53,7 @@ struct led_effect_config {
 	uint8_t green;
 	uint8_t blue;
 	uint8_t brightness;
+	uint8_t base_brightness;
 	uint16_t fade_ms;
 };
 
@@ -58,23 +61,23 @@ static const struct device *const strip_dev = DEVICE_DT_GET(LED_STRIP_NODE);
 static const struct gpio_dt_spec power_gpio = GPIO_DT_SPEC_GET(LED_POWER_NODE, gpios);
 
 static const struct key_led_map key_led_map[] = {
-	{ 1, 0, 0 },
-	{ 1, 1, 1 },
-	{ 1, 2, 2 },
-	{ 1, 3, 3 },
-	{ 2, 0, 4 },
-	{ 2, 1, 5 },
-	{ 2, 2, 6 },
-	{ 3, 0, 7 },
-	{ 3, 1, 8 },
-	{ 3, 2, 9 },
-	{ 3, 3, 10 },
-	{ 4, 0, 11 },
-	{ 4, 1, 12 },
-	{ 4, 2, 13 },
-	{ 5, 0, 14 },
-	{ 5, 1, 15 },
-	{ 5, 3, 16 },
+	{ INPUT_KEY_NUMLOCK, 0 },
+	{ INPUT_KEY_KPSLASH, 1 },
+	{ INPUT_KEY_KPASTERISK, 2 },
+	{ INPUT_KEY_KPMINUS, 3 },
+	{ INPUT_KEY_KP7, 4 },
+	{ INPUT_KEY_KP8, 5 },
+	{ INPUT_KEY_KP9, 6 },
+	{ INPUT_KEY_KP4, 7 },
+	{ INPUT_KEY_KP5, 8 },
+	{ INPUT_KEY_KP6, 9 },
+	{ INPUT_KEY_KPPLUS, 10 },
+	{ INPUT_KEY_KP1, 11 },
+	{ INPUT_KEY_KP2, 12 },
+	{ INPUT_KEY_KP3, 13 },
+	{ INPUT_KEY_KP0, 14 },
+	{ INPUT_KEY_KPDOT, 15 },
+	{ INPUT_KEY_KPENTER, 16 },
 };
 
 static struct led_rgb pixels[LED_COUNT];
@@ -85,12 +88,13 @@ static struct led_effect_config config = {
 	.green = CONFIG_KBD_LED_EFFECT_DEFAULT_GREEN,
 	.blue = CONFIG_KBD_LED_EFFECT_DEFAULT_BLUE,
 	.brightness = CONFIG_KBD_LED_EFFECT_DEFAULT_BRIGHTNESS,
+	.base_brightness = CONFIG_KBD_LED_EFFECT_BASE_BRIGHTNESS,
 	.fade_ms = CONFIG_KBD_LED_EFFECT_FADE_MS,
 };
 
 static bool initialized;
 static bool power_on;
-static uint32_t dark_since_ms;
+static bool low_power;
 
 static K_MUTEX_DEFINE(led_lock);
 static void led_effect_work_handler(struct k_work *work);
@@ -101,14 +105,15 @@ static uint8_t clamp_percent(uint8_t value)
 	return MIN(value, 100);
 }
 
-static int key_to_led_index(uint8_t row, uint8_t col, uint8_t *index)
+static uint8_t scale_percent(uint8_t value, uint8_t percent)
 {
-	if ((row == ENCODER_PRESS_ROW) && (col == ENCODER_PRESS_COL)) {
-		return -ENOTSUP;
-	}
+	return (uint8_t)(((uint32_t)value * clamp_percent(percent)) / 100U);
+}
 
+static int key_to_led_index(uint16_t key_id, uint8_t *index)
+{
 	for (size_t i = 0; i < ARRAY_SIZE(key_led_map); i++) {
-		if ((key_led_map[i].row == row) && (key_led_map[i].col == col)) {
+		if (key_led_map[i].key_id == key_id) {
 			*index = key_led_map[i].index;
 			return 0;
 		}
@@ -171,7 +176,6 @@ static void clear_effects(void)
 {
 	memset(effects, 0, sizeof(effects));
 	memset(pixels, 0, sizeof(pixels));
-	dark_since_ms = 0;
 }
 
 static void render_effects(uint32_t now_ms, uint8_t *active_count)
@@ -182,7 +186,9 @@ static void render_effects(uint32_t now_ms, uint8_t *active_count)
 		struct led_effect_state *effect = &effects[i];
 		struct led_rgb *pixel = &pixels[i];
 
-		memset(pixel, 0, sizeof(*pixel));
+		pixel->r = scale_percent(config.red, config.base_brightness);
+		pixel->g = scale_percent(config.green, config.base_brightness);
+		pixel->b = scale_percent(config.blue, config.base_brightness);
 
 		if (!effect->active) {
 			continue;
@@ -198,44 +204,26 @@ static void render_effects(uint32_t now_ms, uint8_t *active_count)
 		uint32_t remaining = effect->fade_ms - elapsed;
 		uint32_t denominator = (uint32_t)effect->fade_ms * 100U;
 		uint32_t brightness = config.brightness;
+		uint8_t effect_r = (uint8_t)(((uint32_t)effect->red * remaining * brightness) /
+					     denominator);
+		uint8_t effect_g = (uint8_t)(((uint32_t)effect->green * remaining * brightness) /
+					     denominator);
+		uint8_t effect_b = (uint8_t)(((uint32_t)effect->blue * remaining * brightness) /
+					     denominator);
 
-		pixel->r = (uint8_t)(((uint32_t)config.red * remaining * brightness) / denominator);
-		pixel->g = (uint8_t)(((uint32_t)config.green * remaining * brightness) / denominator);
-		pixel->b = (uint8_t)(((uint32_t)config.blue * remaining * brightness) / denominator);
+		pixel->r = MAX(pixel->r, effect_r);
+		pixel->g = MAX(pixel->g, effect_g);
+		pixel->b = MAX(pixel->b, effect_b);
 		(*active_count)++;
 	}
 }
 
-static void schedule_after_render(uint8_t active_count, uint32_t now_ms)
+static void schedule_after_render(uint8_t active_count)
 {
 	if (active_count > 0) {
 		(void)k_work_reschedule(&led_effect_work,
 					K_MSEC(CONFIG_KBD_LED_EFFECT_TICK_MS));
-		return;
 	}
-
-	if (!power_on) {
-		return;
-	}
-
-	if (dark_since_ms == 0) {
-		dark_since_ms = now_ms;
-	}
-
-	if (CONFIG_KBD_LED_STRIP_IDLE_OFF_MS == 0) {
-		(void)k_work_reschedule(&led_effect_work, K_NO_WAIT);
-		return;
-	}
-
-	uint32_t elapsed = now_ms - dark_since_ms;
-
-	if (elapsed >= CONFIG_KBD_LED_STRIP_IDLE_OFF_MS) {
-		(void)k_work_reschedule(&led_effect_work, K_NO_WAIT);
-		return;
-	}
-
-	(void)k_work_reschedule(&led_effect_work,
-				K_MSEC(CONFIG_KBD_LED_STRIP_IDLE_OFF_MS - elapsed));
 }
 
 static void led_effect_work_handler(struct k_work *work)
@@ -252,7 +240,7 @@ static void led_effect_work_handler(struct k_work *work)
 	uint8_t active_count = 0;
 	uint32_t now_ms = k_uptime_get_32();
 
-	if (!config.enabled) {
+	if (!config.enabled || low_power) {
 		clear_effects();
 
 		if (power_on) {
@@ -264,33 +252,15 @@ static void led_effect_work_handler(struct k_work *work)
 		return;
 	}
 
-	render_effects(now_ms, &active_count);
-
-	if (active_count > 0) {
-		dark_since_ms = 0;
-
-		if (!power_on) {
-			(void)power_on_and_blank_if_needed();
-			now_ms = k_uptime_get_32();
-			render_effects(now_ms, &active_count);
-		}
-
-		(void)flush_pixels();
-	} else if (power_on) {
-		if (dark_since_ms == 0) {
-			dark_since_ms = now_ms;
-			(void)flush_pixels();
-		}
-
-		if ((now_ms - dark_since_ms) >= CONFIG_KBD_LED_STRIP_IDLE_OFF_MS) {
-			(void)flush_pixels();
-			(void)set_power(false);
-			k_mutex_unlock(&led_lock);
-			return;
-		}
+	if (!power_on) {
+		(void)power_on_and_blank_if_needed();
+		now_ms = k_uptime_get_32();
 	}
 
-	schedule_after_render(active_count, now_ms);
+	render_effects(now_ms, &active_count);
+	(void)flush_pixels();
+
+	schedule_after_render(active_count);
 	k_mutex_unlock(&led_lock);
 }
 
@@ -334,39 +304,40 @@ int led_strip_service_set_theme(uint8_t red, uint8_t green, uint8_t blue,
 	config.brightness = clamp_percent(brightness);
 	k_mutex_unlock(&led_lock);
 
+	(void)k_work_reschedule(&led_effect_work, K_NO_WAIT);
 	return 0;
 }
 
-int led_strip_service_key_press(uint8_t row, uint8_t col)
+int led_strip_service_key_press(uint16_t key_id)
 {
 	uint8_t index;
-	int err = key_to_led_index(row, col, &index);
+	int err = key_to_led_index(key_id, &index);
 
 	if (err) {
 		if ((err == -ENOENT) && IS_ENABLED(CONFIG_KBD_LED_EFFECT_DEBUG_LOG)) {
-			LOG_INF("No LED mapping for coord=[%u,%u]", row, col);
+			LOG_INF("No LED mapping for key_id=%u", key_id);
 		}
 		return err;
 	}
 
 	k_mutex_lock(&led_lock, K_FOREVER);
 
-	if (!initialized || !config.enabled) {
+	if (!initialized || !config.enabled || low_power) {
 		k_mutex_unlock(&led_lock);
 		return -EACCES;
 	}
 
-	memset(effects, 0, sizeof(effects));
-
 	effects[index].start_ms = k_uptime_get_32();
 	effects[index].fade_ms = config.fade_ms;
+	effects[index].red = config.red;
+	effects[index].green = config.green;
+	effects[index].blue = config.blue;
 	effects[index].active = true;
-	dark_since_ms = 0;
 
 	k_mutex_unlock(&led_lock);
 
 	if (IS_ENABLED(CONFIG_KBD_LED_EFFECT_DEBUG_LOG)) {
-		LOG_INF("LED fade coord=[%u,%u] index=%u", row, col, index);
+		LOG_INF("LED fade key_id=%u index=%u", key_id, index);
 	}
 
 	(void)k_work_reschedule(&led_effect_work, K_NO_WAIT);
@@ -375,11 +346,11 @@ int led_strip_service_key_press(uint8_t row, uint8_t col)
 
 static bool app_event_handler(const struct app_event_header *eh)
 {
-	if (is_matrix_key_event(eh)) {
-		const struct matrix_key_event *event = cast_matrix_key_event(eh);
+	if (is_button_event(eh)) {
+		const struct button_event *event = cast_button_event(eh);
 
 		if (event->pressed) {
-			(void)led_strip_service_key_press(event->row, event->col);
+			(void)led_strip_service_key_press(event->key_id);
 		}
 
 		return false;
@@ -410,14 +381,28 @@ static bool app_event_handler(const struct app_event_header *eh)
 		return false;
 	}
 
+	if (is_power_down_event(eh)) {
+		low_power = true;
+		(void)led_strip_service_all_off();
+		return false;
+	}
+
+	if (is_wake_up_event(eh)) {
+		low_power = false;
+		(void)k_work_reschedule(&led_effect_work, K_NO_WAIT);
+		return false;
+	}
+
 	__ASSERT_NO_MSG(false);
 	return false;
 }
 
 APP_EVENT_LISTENER(MODULE, app_event_handler);
-APP_EVENT_SUBSCRIBE(MODULE, matrix_key_event);
+APP_EVENT_SUBSCRIBE(MODULE, button_event);
 APP_EVENT_SUBSCRIBE(MODULE, theme_rgb_update_event);
 APP_EVENT_SUBSCRIBE(MODULE, led_strip_en_event);
+APP_EVENT_SUBSCRIBE(MODULE, wake_up_event);
+APP_EVENT_SUBSCRIBE_EARLY(MODULE, power_down_event);
 
 static int led_strip_service_init(void)
 {
@@ -441,9 +426,12 @@ static int led_strip_service_init(void)
 	clear_effects();
 	initialized = true;
 
-	LOG_INF("LED strip service initialized: leds=%u theme=(%u,%u,%u) brightness=%u fade_ms=%u enabled=%d",
+	(void)k_work_reschedule(&led_effect_work, K_NO_WAIT);
+
+	LOG_INF("LED strip service initialized: leds=%u theme=(%u,%u,%u) brightness=%u base=%u fade_ms=%u enabled=%d",
 		LED_COUNT, config.red, config.green, config.blue,
-		config.brightness, config.fade_ms, config.enabled);
+		config.brightness, config.base_brightness, config.fade_ms,
+		config.enabled);
 
 	return 0;
 }

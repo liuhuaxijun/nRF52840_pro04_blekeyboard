@@ -138,6 +138,11 @@
 
 zephyr_udc0: &usbd {
 	status = "okay";
+
+	cdc_acm_uart0: cdc-acm-uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+		label = "Mini Keyboard Host CDC";
+	};
 };
 
 &adc {

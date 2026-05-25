@@ -1,5 +1,7 @@
 #include <stdbool.h>
 
+#include <app_event_manager.h>
+#include <caf/events/power_event.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/atomic.h>
@@ -30,6 +32,10 @@
  */
 LOG_MODULE_REGISTER(power_mgr, LOG_LEVEL_INF);
 
+#ifndef APP_EVENT_SUBMIT
+#define APP_EVENT_SUBMIT EVENT_SUBMIT
+#endif
+
 /*
  * idle_work 是一个“延迟任务”：
  * 每次有用户活动时重新安排它；
@@ -55,6 +61,7 @@ static void idle_timeout_work_handler(struct k_work *work)
 	if (atomic_cas(&low_power, false, true)) {
 		LOG_INF("Idle timeout (%d ms), entering low-power state",
 			CONFIG_KBD_IDLE_TIMEOUT_MS);
+		APP_EVENT_SUBMIT(new_power_down_event());
 	}
 }
 
@@ -74,6 +81,7 @@ void power_mgr_mark_activity(void)
 	 */
 	if (atomic_cas(&low_power, true, false)) {
 		LOG_INF("Activity detected, leaving low-power state");
+		APP_EVENT_SUBMIT(new_wake_up_event());
 	}
 
 	/*
