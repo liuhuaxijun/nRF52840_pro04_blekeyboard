@@ -99,6 +99,7 @@ static lv_obj_t *battery_label;
 static lv_obj_t *battery_pct_label;
 static lv_obj_t *charge_label;
 static lv_obj_t *battery_arc;
+static lv_obj_t *battery_arc_label;
 static lv_obj_t *mode_boxes[3];
 static lv_obj_t *mode_labels[3];
 static lv_obj_t *mode_dots[3];
@@ -414,17 +415,17 @@ static void set_display_blank(bool blank)
 static void style_mode(uint8_t index, bool active)
 {
 	lv_color_t active_color = mode_accent_color(index);
-	lv_color_t bg = active ? lv_color_hex(0x061522) : lv_color_hex(0x02070d);
+	lv_color_t bg = active ? active_color : lv_color_hex(0x030912);
 	lv_color_t border = active ? active_color : lv_color_hex(0x263849);
-	lv_color_t text = active ? lv_color_hex(0xffffff) : lv_color_hex(0xa7b0ba);
-	lv_color_t dot = active ? active_color : lv_color_hex(0x394a5a);
+	lv_color_t text = active ? lv_color_hex(0x000000) : lv_color_hex(0xcfd7df);
+	lv_color_t dot = active ? lv_color_hex(0x000000) : lv_color_hex(0x455565);
 
 	lv_obj_set_style_bg_color(mode_boxes[index], bg, LV_PART_MAIN);
 	lv_obj_set_style_border_color(mode_boxes[index], border, LV_PART_MAIN);
-	lv_obj_set_style_border_width(mode_boxes[index], active ? 3 : 1, LV_PART_MAIN);
-	lv_obj_set_style_outline_width(mode_boxes[index], active ? 1 : 0, LV_PART_MAIN);
+	lv_obj_set_style_border_width(mode_boxes[index], active ? 0 : 1, LV_PART_MAIN);
+	lv_obj_set_style_outline_width(mode_boxes[index], active ? 2 : 0, LV_PART_MAIN);
 	lv_obj_set_style_outline_color(mode_boxes[index], active_color, LV_PART_MAIN);
-	lv_obj_set_style_outline_opa(mode_boxes[index], LV_OPA_50, LV_PART_MAIN);
+	lv_obj_set_style_outline_opa(mode_boxes[index], LV_OPA_COVER, LV_PART_MAIN);
 	lv_obj_set_style_text_color(mode_labels[index], text, LV_PART_MAIN);
 	lv_obj_set_style_bg_color(mode_dots[index], dot, LV_PART_MAIN);
 }
@@ -467,6 +468,15 @@ static void update_ui(const struct display_snapshot *snapshot)
 	lv_obj_set_style_arc_color(battery_arc,
 				   battery_color(snapshot->battery_percent),
 				   LV_PART_INDICATOR);
+	if (snapshot->battery_percent >= 0) {
+		lv_label_set_text_fmt(battery_arc_label, "%d%%",
+				      snapshot->battery_percent);
+	} else {
+		lv_label_set_text(battery_arc_label, "--");
+	}
+	lv_obj_set_style_text_color(battery_arc_label,
+				    battery_color(snapshot->battery_percent),
+				    LV_PART_MAIN);
 
 	if (snapshot->charging) {
 		lv_obj_remove_flag(charge_label, LV_OBJ_FLAG_HIDDEN);
@@ -481,8 +491,8 @@ static void create_mode_box(uint8_t index, int16_t x, int16_t y,
 			    int16_t width, int16_t height, const char *text)
 {
 	mode_boxes[index] = create_panel(lv_screen_active(), x, y, width, height,
-					 lv_color_hex(0x02070d),
-					 lv_color_hex(0x263849), 6);
+					 lv_color_hex(0x030912),
+					 lv_color_hex(0x263849), 7);
 
 	mode_labels[index] = lv_label_create(mode_boxes[index]);
 	lv_label_set_text(mode_labels[index], text);
@@ -490,9 +500,9 @@ static void create_mode_box(uint8_t index, int16_t x, int16_t y,
 	lv_obj_set_width(mode_labels[index], width - 8);
 	lv_obj_set_style_text_align(mode_labels[index], LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
 	lv_obj_set_style_text_font(mode_labels[index], &lv_font_montserrat_28, LV_PART_MAIN);
-	lv_obj_align(mode_labels[index], LV_ALIGN_CENTER, 0, 0);
+	lv_obj_align(mode_labels[index], LV_ALIGN_CENTER, 0, 1);
 
-	mode_dots[index] = create_panel(mode_boxes[index], width - 16, 8, 7, 7,
+	mode_dots[index] = create_panel(mode_boxes[index], width - 17, 8, 8, 8,
 					lv_color_hex(0x394a5a),
 					lv_color_hex(0x394a5a), LV_RADIUS_CIRCLE);
 	lv_obj_set_style_border_width(mode_dots[index], 0, LV_PART_MAIN);
@@ -532,7 +542,8 @@ static void create_ui(void)
 	top_panel = create_panel(screen, 7, 5, top_w, 34,
 				 lv_color_hex(0x020913),
 				 lv_color_hex(0x16324c), 6);
-	accent = create_panel(top_panel, 7, 29, top_w - 14, 2,
+	lv_obj_set_style_border_width(top_panel, 0, LV_PART_MAIN);
+	accent = create_panel(top_panel, 8, 29, top_w - 16, 3,
 			      lv_color_hex(0x43f7ff),
 			      lv_color_hex(0x43f7ff), 1);
 	lv_obj_set_style_border_width(accent, 0, LV_PART_MAIN);
@@ -561,8 +572,8 @@ static void create_ui(void)
 	lv_obj_align(charge_label, LV_ALIGN_RIGHT_MID, -7, 0);
 
 	battery_arc = lv_arc_create(screen);
-	lv_obj_set_size(battery_arc, 72, 72);
-	lv_obj_set_pos(battery_arc, 8, 43);
+	lv_obj_set_size(battery_arc, 76, 76);
+	lv_obj_set_pos(battery_arc, 7, 41);
 	lv_arc_set_rotation(battery_arc, 135);
 	lv_arc_set_bg_angles(battery_arc, 0, 270);
 	lv_arc_set_range(battery_arc, 0, 100);
@@ -575,19 +586,26 @@ static void create_ui(void)
 	lv_obj_set_style_arc_rounded(battery_arc, true, LV_PART_INDICATOR);
 	lv_obj_clear_flag(battery_arc, LV_OBJ_FLAG_CLICKABLE);
 
-	time_panel = create_panel(screen, 84, 43, (int16_t)width - 168, 58,
+	battery_arc_label = lv_label_create(screen);
+	lv_label_set_text(battery_arc_label, "--");
+	lv_label_set_long_mode(battery_arc_label, LV_LABEL_LONG_CLIP);
+	lv_obj_set_width(battery_arc_label, 58);
+	lv_obj_set_style_text_align(battery_arc_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+	lv_obj_set_style_text_font(battery_arc_label, &lv_font_montserrat_18, LV_PART_MAIN);
+	lv_obj_align_to(battery_arc_label, battery_arc, LV_ALIGN_CENTER, 0, 2);
+
+	time_panel = create_panel(screen, 88, 43, (int16_t)width - 96, 60,
 				  lv_color_hex(0x020913),
-				  lv_color_hex(0x174c66), 6);
+				  lv_color_hex(0x43f7ff), 8);
 	lv_obj_set_style_border_width(time_panel, 2, LV_PART_MAIN);
-	accent = create_panel(time_panel, 12, 7, (int16_t)width - 192, 2,
-			      lv_color_hex(0x43f7ff),
-			      lv_color_hex(0x43f7ff), 1);
-	lv_obj_set_style_border_width(accent, 0, LV_PART_MAIN);
+	lv_obj_set_style_outline_width(time_panel, 1, LV_PART_MAIN);
+	lv_obj_set_style_outline_color(time_panel, lv_color_hex(0x16324c), LV_PART_MAIN);
+	lv_obj_set_style_outline_opa(time_panel, LV_OPA_COVER, LV_PART_MAIN);
 
 	time_label = lv_label_create(time_panel);
 	lv_obj_set_style_text_font(time_label, &lv_font_montserrat_28, LV_PART_MAIN);
 	lv_obj_set_style_text_color(time_label, lv_color_hex(0xffffff), LV_PART_MAIN);
-	lv_obj_align(time_label, LV_ALIGN_CENTER, 0, 4);
+	lv_obj_align(time_label, LV_ALIGN_CENTER, 0, 1);
 
 	create_mode_box(0, margin, icon_y, icon_w, icon_h, "USB");
 	create_mode_box(1, margin + icon_w + gap, icon_y, icon_w, icon_h, "2.4G");
