@@ -42,6 +42,8 @@ LOG_MODULE_REGISTER(usb_hid_transport, LOG_LEVEL_INF);
 enum usb_hid_state_bit {
 	/* HID class driver 已经准备好接收 report。 */
 	USB_HID_IFACE_READY,
+	/* USB VBUS 已经接入；显示层可用它作为外部供电提示。 */
+	USB_HID_VBUS_PRESENT,
 	/* USB 主机已经完成配置，设备处于 configured 状态。 */
 	USB_HID_CONFIGURED,
 };
@@ -131,6 +133,11 @@ bool usb_hid_transport_ready(void)
 	/* 只有 HID interface 和 USB configuration 都 ready，才允许发送输入。 */
 	return atomic_test_bit(&usb_hid_state, USB_HID_IFACE_READY) &&
 	       atomic_test_bit(&usb_hid_state, USB_HID_CONFIGURED);
+}
+
+bool usb_hid_transport_vbus_present(void)
+{
+	return atomic_test_bit(&usb_hid_state, USB_HID_VBUS_PRESENT);
 }
 
 static int enqueue_report(const uint8_t *report, uint8_t len)
@@ -389,6 +396,7 @@ static void usb_msg_cb(struct usbd_context *const usbd_ctx,
 		break;
 	case USBD_MSG_VBUS_READY:
 		/* 检测到 USB 供电后启用 USBD。 */
+		atomic_set_bit(&usb_hid_state, USB_HID_VBUS_PRESENT);
 		if (usbd_enable(usbd_ctx)) {
 			LOG_ERR("Failed to enable USBD");
 		}
@@ -489,6 +497,7 @@ static int usb_hid_transport_init(void)
 			LOG_ERR("Failed to enable USBD, err=%d", err);
 			return err;
 		}
+		atomic_set_bit(&usb_hid_state, USB_HID_VBUS_PRESENT);
 	}
 
 	LOG_INF("USB HID transport initialized");

@@ -21,6 +21,10 @@
 #include "battery.h"
 #include "mode_switch_event.h"
 
+#if defined(CONFIG_KBD_USB_HID)
+#include "usb_hid_transport.h"
+#endif
+
 #if defined(CONFIG_KBD_IP5306)
 #include "ip5306.h"
 #include "ip5306_event.h"
@@ -277,18 +281,33 @@ int keyboard_display_sync_unix_ms(uint64_t utc_ms, int32_t timezone_min)
 static lv_color_t battery_color(int percent)
 {
 	if (percent < 0) {
-		return lv_color_hex(0x8a8f98);
+		return lv_color_hex(0xb8c0c8);
 	}
 
 	if (percent < 10) {
-		return lv_color_hex(0xff4d4f);
+		return lv_color_hex(0xff3030);
 	}
 
-	if (percent < 20) {
-		return lv_color_hex(0xffd43b);
+	if (percent <= 20) {
+		return lv_color_hex(0xffd000);
 	}
 
-	return lv_color_hex(0x35d06f);
+	return lv_color_hex(0x00ff66);
+}
+
+static bool read_charging_state(void)
+{
+#if defined(CONFIG_KBD_IP5306)
+	return ip5306_is_charging();
+#elif defined(CONFIG_KBD_USB_HID)
+	/*
+	 * IP5306 is disabled on this board while RGB uses the shared SPI1/TWIM1
+	 * instance. VBUS is an external-power hint, not a true charger state.
+	 */
+	return usb_hid_transport_vbus_present();
+#else
+	return false;
+#endif
 }
 
 static const char *battery_symbol(int percent)
@@ -346,14 +365,14 @@ static void set_display_blank(bool blank)
 
 static void style_mode(uint8_t index, bool active)
 {
-	lv_color_t active_color = lv_color_hex(0x35d06f);
-	lv_color_t bg = active ? lv_color_hex(0x123322) : lv_color_hex(0x14171d);
-	lv_color_t border = active ? active_color : lv_color_hex(0x303640);
-	lv_color_t text = active ? active_color : lv_color_hex(0x8a8f98);
+	lv_color_t active_color = lv_color_hex(0x00ff66);
+	lv_color_t bg = lv_color_hex(0x000000);
+	lv_color_t border = active ? active_color : lv_color_hex(0x5a6068);
+	lv_color_t text = active ? active_color : lv_color_hex(0xc8ced6);
 
 	lv_obj_set_style_bg_color(mode_boxes[index], bg, LV_PART_MAIN);
 	lv_obj_set_style_border_color(mode_boxes[index], border, LV_PART_MAIN);
-	lv_obj_set_style_border_width(mode_boxes[index], active ? 2 : 1, LV_PART_MAIN);
+	lv_obj_set_style_border_width(mode_boxes[index], active ? 3 : 1, LV_PART_MAIN);
 	lv_obj_set_style_text_color(mode_labels[index], text, LV_PART_MAIN);
 }
 
@@ -382,10 +401,11 @@ static void update_ui(const struct display_snapshot *snapshot)
 
 	if (snapshot->charging) {
 		lv_obj_remove_flag(charge_label, LV_OBJ_FLAG_HIDDEN);
-		lv_obj_align(battery_label, LV_ALIGN_TOP_RIGHT, -24, 5);
+		lv_obj_align(charge_label, LV_ALIGN_TOP_RIGHT, -6, 6);
+		lv_obj_align(battery_label, LV_ALIGN_TOP_RIGHT, -36, 6);
 	} else {
 		lv_obj_add_flag(charge_label, LV_OBJ_FLAG_HIDDEN);
-		lv_obj_align(battery_label, LV_ALIGN_TOP_RIGHT, -6, 5);
+		lv_obj_align(battery_label, LV_ALIGN_TOP_RIGHT, -8, 6);
 	}
 
 	update_mode_icons(snapshot->mode);
@@ -405,9 +425,9 @@ static void create_mode_box(uint8_t index, int16_t x, int16_t y,
 	mode_labels[index] = lv_label_create(mode_boxes[index]);
 	lv_label_set_text(mode_labels[index], text);
 	lv_label_set_long_mode(mode_labels[index], LV_LABEL_LONG_CLIP);
-	lv_obj_set_width(mode_labels[index], width - 4);
+	lv_obj_set_width(mode_labels[index], width - 8);
 	lv_obj_set_style_text_align(mode_labels[index], LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-	lv_obj_set_style_text_font(mode_labels[index], &lv_font_montserrat_18, LV_PART_MAIN);
+	lv_obj_set_style_text_font(mode_labels[index], &lv_font_montserrat_28, LV_PART_MAIN);
 	lv_obj_align(mode_labels[index], LV_ALIGN_CENTER, 0, 0);
 }
 
@@ -428,40 +448,38 @@ static void create_ui(void)
 	height = caps.y_resolution;
 	margin = 8;
 	gap = 6;
-	icon_y = MAX(72, (int16_t)((height * 58U) / 100U));
-	icon_h = MAX(42, (int16_t)height - icon_y - margin);
+	icon_h = MIN(58, MAX(48, (int16_t)height - 112));
+	icon_y = (int16_t)height - icon_h - margin;
 	icon_w = ((int16_t)width - (margin * 2) - (gap * 2)) / 3;
 
 	lv_obj_remove_style_all(screen);
-	lv_obj_set_style_bg_color(screen, lv_color_hex(0x080a0f), LV_PART_MAIN);
+	lv_obj_set_style_bg_color(screen, lv_color_hex(0x000000), LV_PART_MAIN);
 	lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
 	lv_obj_set_scrollbar_mode(screen, LV_SCROLLBAR_MODE_OFF);
 
 	date_label = lv_label_create(screen);
-	lv_obj_set_style_text_font(date_label, &lv_font_montserrat_14, LV_PART_MAIN);
-	lv_obj_set_style_text_color(date_label, lv_color_hex(0xd9dde6), LV_PART_MAIN);
-	lv_obj_align(date_label, LV_ALIGN_TOP_LEFT, 8, 6);
+	lv_obj_set_style_text_font(date_label, &lv_font_montserrat_18, LV_PART_MAIN);
+	lv_obj_set_style_text_color(date_label, lv_color_hex(0xffffff), LV_PART_MAIN);
+	lv_obj_align(date_label, LV_ALIGN_TOP_LEFT, 10, 7);
 
 	battery_label = lv_label_create(screen);
-	lv_obj_set_style_text_font(battery_label, &lv_font_montserrat_18, LV_PART_MAIN);
-	lv_obj_align(battery_label, LV_ALIGN_TOP_RIGHT, -6, 5);
+	lv_obj_set_style_text_font(battery_label, &lv_font_montserrat_24, LV_PART_MAIN);
+	lv_obj_align(battery_label, LV_ALIGN_TOP_RIGHT, -8, 6);
 
 	charge_label = lv_label_create(screen);
 	lv_label_set_text(charge_label, LV_SYMBOL_CHARGE);
-	lv_obj_set_style_text_font(charge_label, &lv_font_montserrat_14, LV_PART_MAIN);
-	lv_obj_set_style_text_color(charge_label, lv_color_hex(0x35d06f), LV_PART_MAIN);
-	lv_obj_align(charge_label, LV_ALIGN_TOP_RIGHT, -5, 8);
+	lv_obj_set_style_text_font(charge_label, &lv_font_montserrat_24, LV_PART_MAIN);
+	lv_obj_set_style_text_color(charge_label, lv_color_hex(0x00ff66), LV_PART_MAIN);
+	lv_obj_align(charge_label, LV_ALIGN_TOP_RIGHT, -6, 6);
 
 	time_label = lv_label_create(screen);
 	lv_obj_set_style_text_font(time_label, &lv_font_montserrat_24, LV_PART_MAIN);
-	lv_obj_set_style_text_color(time_label, lv_color_hex(0xf4f7fb), LV_PART_MAIN);
-	lv_obj_align(time_label, LV_ALIGN_TOP_MID, 0, (height * 24U) / 100U);
+	lv_obj_set_style_text_color(time_label, lv_color_hex(0xffffff), LV_PART_MAIN);
+	lv_obj_align(time_label, LV_ALIGN_TOP_MID, 0, 50);
 
-	create_mode_box(0, margin, icon_y, icon_w, icon_h, LV_SYMBOL_USB "\nUSB");
-	create_mode_box(1, margin + icon_w + gap, icon_y, icon_w, icon_h,
-			LV_SYMBOL_WIFI "\n2.4G");
-	create_mode_box(2, margin + (icon_w + gap) * 2, icon_y, icon_w, icon_h,
-			LV_SYMBOL_BLUETOOTH "\nBLE");
+	create_mode_box(0, margin, icon_y, icon_w, icon_h, "USB");
+	create_mode_box(1, margin + icon_w + gap, icon_y, icon_w, icon_h, "2.4G");
+	create_mode_box(2, margin + (icon_w + gap) * 2, icon_y, icon_w, icon_h, "BLE");
 }
 
 static bool copy_snapshot(struct display_snapshot *snapshot)
@@ -506,6 +524,18 @@ static void poll_battery_state(void)
 	k_mutex_lock(&state_lock, K_FOREVER);
 	if (state.battery_percent != percent) {
 		state.battery_percent = percent;
+		state.dirty = true;
+	}
+	k_mutex_unlock(&state_lock);
+}
+
+static void poll_charging_state(void)
+{
+	bool charging = read_charging_state();
+
+	k_mutex_lock(&state_lock, K_FOREVER);
+	if (state.charging != charging) {
+		state.charging = charging;
 		state.dirty = true;
 	}
 	k_mutex_unlock(&state_lock);
@@ -559,6 +589,7 @@ static void display_thread(void *arg1, void *arg2, void *arg3)
 	while (true) {
 		advance_clock_if_due(&next_clock_tick);
 		poll_battery_state();
+		poll_charging_state();
 		dirty = copy_snapshot(&snapshot);
 		set_display_blank(snapshot.low_power);
 
@@ -648,9 +679,7 @@ static int display_service_init(void)
 		state.mode = mode_switch_get_mode();
 	}
 
-#if defined(CONFIG_KBD_IP5306)
-	state.charging = ip5306_is_charging();
-#endif
+	state.charging = read_charging_state();
 	state.dirty = true;
 
 	k_mutex_unlock(&state_lock);

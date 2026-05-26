@@ -101,6 +101,8 @@
 			vdvs = <0x20>;
 			/* 0x60 为相反横屏方向；0xa0 翻转到当前外壳可读方向。 */
 			mdac = <0xa0>;
+			/* This panel should render LVGL colors without ST7789 inversion. */
+			inversion-off;
 			gamma = <0x01>;
 			colmod = <0x55>;
 			lcm = <0x2c>;
