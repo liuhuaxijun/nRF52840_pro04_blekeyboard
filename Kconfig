@@ -347,4 +347,79 @@ config KBD_IP5306_DEBUG_LOG
 	help
 	  Print periodic IP5306 register values. State change logs are always printed.
 
+config KBD_DISPLAY
+	bool "Keyboard LVGL status display"
+	default n
+	depends on KBD_BATTERY_MONITOR
+	depends on KBD_MODE_SWITCH
+	select DISPLAY
+	select GPIO
+	select LVGL
+	help
+	  Enable the landscape LVGL status screen. The first implementation
+	  shows date, time, battery level, charging state, and the selected
+	  USB / 2.4G / BLE mode.
+
+config KBD_DISPLAY_THREAD_STACK_SIZE
+	int "Keyboard display thread stack size"
+	default 4096
+	range 2048 16384
+	depends on KBD_DISPLAY
+
+config KBD_DISPLAY_THREAD_PRIORITY
+	int "Keyboard display thread priority"
+	default 7
+	range -5 15
+	depends on KBD_DISPLAY
+
+config KBD_DISPLAY_INIT_PRIORITY
+	int "Keyboard display init priority"
+	default 95
+	range 91 99
+	depends on KBD_DISPLAY
+	help
+	  Keep this after Zephyr LVGL auto init, whose default priority is 90.
+
+config KBD_DISPLAY_REFRESH_MS
+	int "Keyboard display refresh period"
+	default 50
+	range 10 1000
+	depends on KBD_DISPLAY
+
+config KBD_DISPLAY_DEFAULT_YEAR
+	int "Keyboard display default year"
+	default 2026
+	range 1970 9999
+	depends on KBD_DISPLAY
+
+config KBD_DISPLAY_DEFAULT_MONTH
+	int "Keyboard display default month"
+	default 5
+	range 1 12
+	depends on KBD_DISPLAY
+
+config KBD_DISPLAY_DEFAULT_DAY
+	int "Keyboard display default day"
+	default 26
+	range 1 31
+	depends on KBD_DISPLAY
+
+config KBD_DISPLAY_DEFAULT_HOUR
+	int "Keyboard display default hour"
+	default 12
+	range 0 23
+	depends on KBD_DISPLAY
+
+config KBD_DISPLAY_DEFAULT_MINUTE
+	int "Keyboard display default minute"
+	default 0
+	range 0 59
+	depends on KBD_DISPLAY
+
+config KBD_DISPLAY_DEFAULT_SECOND
+	int "Keyboard display default second"
+	default 0
+	range 0 59
+	depends on KBD_DISPLAY
+
 endmenu

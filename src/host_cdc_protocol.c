@@ -14,6 +14,9 @@
 #if defined(CONFIG_KBD_LED_EFFECT)
 #include "led_effect_event.h"
 #endif
+#if defined(CONFIG_KBD_DISPLAY)
+#include "display.h"
+#endif
 
 LOG_MODULE_REGISTER(host_cdc_protocol, LOG_LEVEL_INF);
 
@@ -475,7 +478,19 @@ static void handle_payload(const uint8_t *payload, uint8_t len)
 		LOG_INF("Time sync received: utc_ms=%llu timezone_min=%d accuracy_ms=%u",
 			(unsigned long long)time_sync.utc_ms,
 			time_sync.timezone_min, time_sync.accuracy_ms);
+#if defined(CONFIG_KBD_DISPLAY)
+		int err = keyboard_display_sync_unix_ms(time_sync.utc_ms,
+							time_sync.timezone_min);
+
+		if (err) {
+			LOG_WRN("Display time sync rejected: %d", err);
+			response_code = RESPONSE_INVALID_PARAM;
+		} else {
+			response_code = RESPONSE_OK;
+		}
+#else
 		response_code = RESPONSE_OK;
+#endif
 	}
 
 	send_response(msg_id, response_code);

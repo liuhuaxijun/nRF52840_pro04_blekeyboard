@@ -6,6 +6,7 @@
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <zephyr/dt-bindings/input/keymap.h>
 #include <zephyr/dt-bindings/led/led.h>
+#include <zephyr/dt-bindings/mipi_dbi/mipi_dbi.h>
 #include "mini_keyboard-pinctrl.dtsi"
 
 / {
@@ -17,6 +18,7 @@
 		zephyr,flash = &flash0;
 		zephyr,code-partition = &slot0_partition;
 		zephyr,led-strip = &rgb_strip;
+		zephyr,display = &screen_lcd;
 	};
 
 	rotary_encoder: rotary-encoder {
@@ -62,6 +64,55 @@
 
 		rgb_pwr_en: rgb-pwr-en {
 			gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+		};
+	};
+
+	screen_backlight: screen-backlight {
+		compatible = "gpio-leds";
+
+		screen_bl: screen-bl {
+			/* SCREEN_BLK 实测/文档为反转极性：逻辑 on 时物理拉低。 */
+			gpios = <&gpio1 11 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	screen_mipi_dbi: screen-mipi-dbi {
+		compatible = "zephyr,mipi-dbi-spi";
+		spi-dev = <&spi3>;
+		dc-gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio1 10 GPIO_ACTIVE_LOW>;
+		write-only;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+
+		screen_lcd: st7789v@0 {
+			compatible = "sitronix,st7789v";
+			reg = <0>;
+			mipi-max-frequency = <16000000>;
+			width = <320>;
+			height = <172>;
+			x-offset = <0>;
+			y-offset = <34>;
+			ready-time-ms = <120>;
+			vcom = <0x2b>;
+			gctrl = <0x35>;
+			vrhs = <0x0f>;
+			vdvs = <0x20>;
+			/* 0x60 为相反横屏方向；0xa0 翻转到当前外壳可读方向。 */
+			mdac = <0xa0>;
+			gamma = <0x01>;
+			colmod = <0x55>;
+			lcm = <0x2c>;
+			porch-param = [0c 0c 00 33 33];
+			cmd2en-param = [5a 69 02 01];
+			pwctrl1-param = [52 a1];
+			pvgam-param = [d0 00 02 07 0b 1a 31 54 40 29 12 12 12 17];
+			nvgam-param = [d0 00 02 07 05 15 2d 44 44 1c 18 16 1c 1d];
+			ram-param = [00 f8];
+			rgb-param = [cd 08 14];
+			mipi-mode = "MIPI_DBI_MODE_SPI_4WIRE";
+			status = "okay";
 		};
 	};
 
@@ -203,6 +254,14 @@ zephyr_udc0: &usbd {
 				 LED_COLOR_ID_BLUE>;
 		reset-delay = <300>;
 	};
+};
+
+&spi3 {
+	compatible = "nordic,nrf-spim";
+	status = "okay";
+	pinctrl-0 = <&spi3_default>;
+	pinctrl-names = "default";
+	cs-gpios = <&gpio0 2 GPIO_ACTIVE_LOW>;
 };
 
 &i2c1 {
